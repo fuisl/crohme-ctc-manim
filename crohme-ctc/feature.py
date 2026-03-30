@@ -95,6 +95,13 @@ class MultipleXOnNumberPlane(Scene):
             format_point(stroke_b_points[0]),
             format_point(stroke_b_points[1]),
         ]
+        matrix_value_rows = [
+            list(stroke_a_points[0]),
+            list(stroke_a_points[1]),
+            None,
+            list(stroke_b_points[0]),
+            list(stroke_b_points[1]),
+        ]
 
         def build_base_matrix() -> MobjectMatrix:
             entry_rows = [
@@ -111,7 +118,7 @@ class MultipleXOnNumberPlane(Scene):
                 bracket_h_buff=0.15,
                 bracket_v_buff=0.12,
             )
-            matrix.scale(0.72)
+            matrix.scale(0.62)
             return matrix
 
         def build_delta_matrix() -> tuple[MobjectMatrix, list[list[DecimalNumber | None]]]:
@@ -144,18 +151,65 @@ class MultipleXOnNumberPlane(Scene):
                 bracket_h_buff=0.15,
                 bracket_v_buff=0.12,
             )
-            matrix.scale(0.72)
+            matrix.scale(0.62)
             return matrix, delta_entries
+
+        def build_sum_matrix() -> tuple[MobjectMatrix, list[list[DecimalNumber | None]]]:
+            entry_rows: list[list[Mobject]] = []
+            sum_entries: list[list[DecimalNumber | None]] = []
+            for row_index, row in enumerate(matrix_value_rows):
+                current_row: list[Mobject] = []
+                current_sum_row: list[DecimalNumber | None] = []
+                if row is None:
+                    for _ in range(2):
+                        current_row.append(MathTex(r"\vdots", font_size=24, color=GREY_A))
+                        current_sum_row.append(None)
+                else:
+                    for col_index, value in enumerate(row):
+                        entry = DecimalNumber(
+                            value,
+                            num_decimal_places=2,
+                            color=row_color(row_index),
+                            font_size=24,
+                            edge_to_fix=ORIGIN,
+                        )
+                        current_row.append(entry)
+                        current_sum_row.append(entry)
+                entry_rows.append(current_row)
+                sum_entries.append(current_sum_row)
+
+            matrix = MobjectMatrix(
+                entry_rows,
+                h_buff=0.8,
+                v_buff=0.48,
+                bracket_h_buff=0.15,
+                bracket_v_buff=0.12,
+            )
+            matrix.scale(0.62)
+            return matrix, sum_entries
 
         base_matrix = build_base_matrix()
         delta_matrix, delta_entries = build_delta_matrix()
+        sum_matrix, sum_entries = build_sum_matrix()
         plus_sign = MathTex("+", font_size=34, color=WHITE)
-        delta_matrix.to_corner(UR, buff=0.42)
-        plus_sign.next_to(delta_matrix, LEFT, buff=0.26)
-        base_matrix.next_to(plus_sign, LEFT, buff=0.26)
-        plus_sign.move_to((base_matrix.get_right() + delta_matrix.get_left()) / 2)
+        equals_sign = MathTex("=", font_size=34, color=WHITE)
+        model_input_label = Tex(
+            r"\text{input to the model}",
+            font_size=18,
+            color=GREY_A,
+        )
 
-        self.play(Create(plane), run_time=1.0)
+        sum_matrix.to_corner(UR, buff=0.38).shift(DOWN * 0.12)
+        model_input_label.next_to(sum_matrix, UP, buff=0.14)
+        equals_sign.next_to(sum_matrix, LEFT, buff=0.18)
+        delta_matrix.next_to(equals_sign, LEFT, buff=0.18)
+        plus_sign.next_to(delta_matrix, LEFT, buff=0.18)
+        base_matrix.next_to(plus_sign, LEFT, buff=0.18)
+        plus_sign.move_to((base_matrix.get_right() + delta_matrix.get_left()) / 2)
+        equals_sign.move_to((delta_matrix.get_right() + sum_matrix.get_left()) / 2)
+
+        self.play(Create(plane), run_time=2.0)
+        self.wait(0.8)
         self.play(
             Succession(
                 Create(stroke_a),
@@ -185,6 +239,15 @@ class MultipleXOnNumberPlane(Scene):
             ),
             run_time=0.9,
         )
+        self.play(
+            AnimationGroup(
+                FadeIn(equals_sign, shift=RIGHT * 0.08),
+                FadeIn(sum_matrix, shift=RIGHT * 0.08),
+                FadeIn(model_input_label, shift=UP * 0.08),
+                lag_ratio=0.12,
+            ),
+            run_time=0.85,
+        )
 
         for row_index, delta_row in enumerate(delta_entries):
             for col_index, entry in enumerate(delta_row):
@@ -197,6 +260,21 @@ class MultipleXOnNumberPlane(Scene):
                         entry.add_updater(
                             lambda m: m.set_value(delta_y_tracker.get_value())
                         )
+        for row_index, sum_row in enumerate(sum_entries):
+            row_values = matrix_value_rows[row_index]
+            if row_values is None:
+                continue
+            base_x, base_y = row_values
+            sum_row[0].add_updater(
+                lambda m, base_x=base_x: m.set_value(
+                    base_x + delta_x_tracker.get_value()
+                )
+            )
+            sum_row[1].add_updater(
+                lambda m, base_y=base_y: m.set_value(
+                    base_y + delta_y_tracker.get_value()
+                )
+            )
 
         moving_group = VGroup(stroke_a, stroke_b, sample_dots_a, sample_dots_b)
 
@@ -338,6 +416,9 @@ class MultipleXOnNumberPlane(Scene):
                 base_matrix,
                 plus_sign,
                 delta_matrix,
+                equals_sign,
+                sum_matrix,
+                model_input_label,
             )
             if index < len(target_coords) - 1:
                 self.wait(0.25)
@@ -365,7 +446,55 @@ class MultipleXOnNumberPlane(Scene):
 
         self.play(FadeOut(displacement_overlay), run_time=0.3)
         self.remove(displacement_overlay)
+
+        shadow_boxes = VGroup(
+            *[
+                SurroundingRectangle(
+                    shadow,
+                    color=GREY_A,
+                    buff=0.14,
+                    stroke_width=1.4,
+                )
+                for shadow in shadow_history
+            ]
+        )
+        same_x_label = Tex(
+            r"\text{Those are the same }x",
+            font_size=30,
+            color=GREY_A,
+        )
+        same_x_label.to_edge(DOWN, buff=0.3).shift(LEFT * 2.4)
+
+        sum_highlight = SurroundingRectangle(
+            sum_matrix,
+            color=YELLOW,
+            buff=0.12,
+            stroke_width=1.8,
+        )
+        changing_label = Tex(
+            r"\text{changing values}",
+            font_size=22,
+            color=YELLOW,
+        )
+        changing_label.next_to(sum_matrix, DOWN, buff=0.18)
+
         self.play(
+            LaggedStart(*[Create(box) for box in shadow_boxes], lag_ratio=0.08),
+            FadeIn(same_x_label, shift=UP * 0.1),
+            run_time=0.7,
+        )
+        self.wait(0.8)
+        self.play(
+            Create(sum_highlight),
+            FadeIn(changing_label, shift=UP * 0.08),
+            run_time=0.45,
+        )
+        self.wait(0.9)
+        self.play(
+            FadeOut(shadow_boxes),
+            FadeOut(same_x_label),
+            FadeOut(sum_highlight),
+            FadeOut(changing_label),
             FadeIn(question_overlay),
             FadeIn(question_one, shift=UP * 0.12),
             run_time=0.45,
