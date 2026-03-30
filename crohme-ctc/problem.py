@@ -609,15 +609,15 @@ class SolutionRNN(Scene):
 
         equations = [
             ("x", "^2"),
-            ("e^{i\\pi}", "+", "1", "=", "0"),
             ("E", "=", "mc^2"),
             ("\\frac{1}{2}", "m", "v^2"),
+            ("e^{i\\pi}", "+", "1", "=", "0"),
         ]
         part_maps = [
             [(0,), (1,), (), ()],
+            [(0,), (1,), (2,), ()],
+            [(0,), (1,), (2,), ()],
             [(0,), (1,), (2,), (3, 4)],
-            [(0,), (1,), (2,), ()],
-            [(0,), (1,), (2,), ()],
         ]
 
         # move list to the left of the function group
@@ -661,4 +661,12 @@ class SolutionRNN(Scene):
             current_output = output_tex
             if run_index < len(equations) - 1:
                 self.wait(1.5)
+
+        # Hold on the final result, then clear the stage and center the output.
+        self.wait(2.5)
+        self.play(
+            FadeOut(VGroup(rnn_group, point_list)),
+            current_output.animate.move_to(ORIGIN),
+            run_time=1.2,
+        )
         
