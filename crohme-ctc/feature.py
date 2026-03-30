@@ -100,26 +100,24 @@ class MultipleXOnNumberPlane(Scene):
 
         self.play(Create(plane), run_time=1.0)
         self.play(
-            AnimationGroup(
+            Succession(
                 Create(stroke_a),
                 LaggedStart(
                     *[FadeIn(dot, scale=0.6) for dot in sample_dots_a],
                     lag_ratio=0.08,
                 ),
-                lag_ratio=0.0,
             ),
-            run_time=1.0,
+            run_time=1.25,
         )
         self.play(
-            AnimationGroup(
+            Succession(
                 Create(stroke_b),
                 LaggedStart(
                     *[FadeIn(dot, scale=0.6) for dot in sample_dots_b],
                     lag_ratio=0.08,
                 ),
-                lag_ratio=0.0,
             ),
-            run_time=1.0,
+            run_time=1.25,
         )
         self.play(Write(stroke_matrix), run_time=1.0)
         self.wait(2)
