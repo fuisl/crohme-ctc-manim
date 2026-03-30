@@ -155,6 +155,18 @@ def normalize_strokes(
     return normalized_strokes
 
 
+def concatenate_strokes(
+    strokes: list[list[tuple[float, float]]],
+) -> list[tuple[float, float]]:
+    concatenated: list[tuple[float, float]] = []
+    for stroke in strokes:
+        if not concatenated:
+            concatenated.extend(stroke)
+        else:
+            concatenated.extend(stroke)
+    return concatenated
+
+
 class MultipleXOnNumberPlane(Scene):
     def build_stroke(
         self,
@@ -631,20 +643,27 @@ class MultipleXOnNumberPlane(Scene):
 
 class FeatureExtraction(Scene):
     def construct(self):
-        question = Tex(
+        intro_question = Tex(
             r"\text{How do we human know how to write this letter }x\text{?}",
             font_size=34,
             color=WHITE,
         )
-        question.scale_to_fit_width(config.frame_width - 1.0)
-        question.to_edge(UP, buff=0.45)
+        intro_question.scale_to_fit_width(config.frame_width - 1.0)
+        intro_question.to_edge(UP, buff=0.45)
         movement_question = Tex(
             r"\text{How do we extract movement?}",
             font_size=34,
             color=WHITE,
         )
-        movement_question.scale_to_fit_height(question.height)
-        movement_question.move_to(question)
+        movement_question.scale_to_fit_height(intro_question.height)
+        movement_question.move_to(intro_question)
+        feature_extraction_question = Tex(
+            r"\text{Feature Extraction}",
+            font_size=34,
+            color=WHITE,
+        )
+        feature_extraction_question.scale_to_fit_height(intro_question.height)
+        feature_extraction_question.move_to(intro_question)
 
         stroke_a_points, stroke_b_points = get_curvy_x_strokes()
 
@@ -698,6 +717,21 @@ class FeatureExtraction(Scene):
             font_size=32,
             color=BLUE,
         )
+        normalized_answer_blue = Tex(
+            r"\text{Normalized Movement}",
+            font_size=32,
+            color=BLUE,
+        )
+        orange_answer = Tex(
+            r"\text{Movement}",
+            font_size=32,
+            color=ORANGE,
+        )
+        normalized_answer_orange = Tex(
+            r"\text{Normalized Movement}",
+            font_size=32,
+            color=ORANGE,
+        )
         formula_anchor = np.array([config.frame_width * 0.3, -0.15, 0.0])
 
         delta_entries = [
@@ -747,6 +781,9 @@ class FeatureExtraction(Scene):
 
         answer.next_to(delta_list_formula, UP, buff=0.28)
         answer.set_x(formula_anchor[0])
+        normalized_answer_blue.move_to(answer)
+        orange_answer.move_to(answer)
+        normalized_answer_orange.move_to(answer)
 
         plane = NumberPlane(
             x_range=[-4, 4, 1],
@@ -812,6 +849,12 @@ class FeatureExtraction(Scene):
             target_width=target_x_size,
             target_height=target_x_size,
         )
+        concatenated_pi_stroke = [concatenate_strokes(normalized_pi_strokes)]
+        x_compare_arrows = build_movement_steps(movement_points, BLUE)
+        x_compare_arrows.scale_to_fit_width(target_x_size)
+        if x_compare_arrows.height > target_x_size:
+            x_compare_arrows.scale_to_fit_height(target_x_size)
+        x_compare_arrows.move_to(ORIGIN)
 
         def build_arrow_strokes(
             strokes: list[list[tuple[float, float]]],
@@ -840,15 +883,25 @@ class FeatureExtraction(Scene):
             return stroke_groups, flat_group
 
         pi_stroke_groups, pi_movement_arrows = build_arrow_strokes(
-            normalized_pi_strokes,
+            concatenated_pi_stroke,
             ORANGE,
         )
         pi_stroke_groups.move_to(ORIGIN)
+        pi_compare_arrows = pi_movement_arrows.copy()
         pi_mapped_arrows = VGroup()
         orange_normalized_arrows = VGroup()
+        focus_label = MathTex(r"\pi", font_size=40, color=ORANGE)
+        focus_label.move_to(DOWN * (target_x_size * 1.05))
+        x_focus_label = MathTex("x", font_size=40, color=BLUE)
+        x_focus_label.move_to(focus_label)
+        pi_focus_label = MathTex(r"\pi", font_size=40, color=ORANGE)
+        pi_focus_label.move_to(focus_label)
+        final_x_label = MathTex("x", font_size=40, color=BLUE)
+        final_pi_label = MathTex(r"\pi", font_size=40, color=ORANGE)
         formula_display = delta_list_formula
 
-        self.play(FadeIn(question, shift=UP * 0.12), run_time=0.8)
+        current_question = intro_question
+        self.play(FadeIn(current_question, shift=UP * 0.12), run_time=0.8)
         self.play(Create(stroke_a), Create(stroke_b), run_time=1.2)
         self.wait(1)
         self.play(
@@ -861,10 +914,11 @@ class FeatureExtraction(Scene):
             self.wait(0.3)
         self.wait(2.0)
         self.play(
-            TransformMatchingShapes(question, movement_question),
+            ReplacementTransform(current_question, movement_question),
             Transform(formula_display, compact_formula),
             run_time=1.2,
         )
+        current_question = movement_question
         self.play(FadeOut(letter_x), run_time=0.6)
         self.wait(1.0)
         self.play(Create(plane), run_time=1.2)
@@ -899,6 +953,7 @@ class FeatureExtraction(Scene):
             normalized_arrows.add(normalized_arrow)
         self.wait(3)
         self.play(
+            Transform(answer, normalized_answer_blue),
             Transform(formula_display, normalization_group),
             *[
                 Transform(mapped_arrow, normalized_arrow)
@@ -910,7 +965,7 @@ class FeatureExtraction(Scene):
         self.play(
             FadeOut(movement_arrows),
             mapped_arrows.animate.set_opacity(0.18),
-            answer.animate.set_color(ORANGE),
+            Transform(answer, orange_answer),
             Transform(formula_display, orange_compact_formula),
             run_time=0.8,
         )
@@ -956,6 +1011,7 @@ class FeatureExtraction(Scene):
 
         self.wait(0.6)
         self.play(
+            Transform(answer, normalized_answer_orange),
             Transform(formula_display, orange_normalization_group),
             *[
                 Transform(mapped_arrow, normalized_arrow)
@@ -963,7 +1019,56 @@ class FeatureExtraction(Scene):
             ],
             run_time=0.8,
         )
-        self.wait(1.0)
+        self.play(FadeIn(focus_label, shift=UP * 0.08), run_time=0.35)
+        self.wait(1.5)
+        for _ in range(2):
+            self.play(
+                Transform(pi_movement_arrows, x_compare_arrows),
+                Transform(focus_label, x_focus_label),
+                mapped_arrows.animate.set_opacity(1.0),
+                pi_mapped_arrows.animate.set_opacity(0.18),
+                Transform(answer, normalized_answer_blue),
+                Transform(formula_display, normalization_group),
+                run_time=1.0,
+            )
+            self.wait(1.5)
+            self.play(
+                Transform(pi_movement_arrows, pi_compare_arrows),
+                Transform(focus_label, pi_focus_label),
+                mapped_arrows.animate.set_opacity(0.18),
+                pi_mapped_arrows.animate.set_opacity(1.0),
+                Transform(answer, normalized_answer_orange),
+                Transform(formula_display, orange_normalization_group),
+                run_time=1.0,
+            )
+            self.wait(1.5)
+
+        self.play(
+            ReplacementTransform(current_question, feature_extraction_question),
+            run_time=1.0,
+        )
+        current_question = feature_extraction_question
+        self.wait(0.5)
+
+        final_blue_center = LEFT * (config.frame_width * 0.22)
+        final_orange_center = RIGHT * (config.frame_width * 0.22)
+        final_x_label.move_to(final_blue_center + DOWN * (target_x_size * 1.35))
+        final_pi_label.move_to(final_orange_center + DOWN * (target_x_size * 1.35))
+
+        self.play(
+            FadeOut(current_question),
+            FadeOut(answer),
+            FadeOut(formula_display),
+            FadeOut(plane),
+            FadeOut(pi_movement_arrows),
+            FadeOut(focus_label),
+            mapped_arrows.animate.set_opacity(1.0).move_to(final_blue_center),
+            pi_mapped_arrows.animate.set_opacity(1.0).move_to(final_orange_center),
+            FadeIn(final_x_label, shift=UP * 0.08),
+            FadeIn(final_pi_label, shift=UP * 0.08),
+            run_time=1.2,
+        )
+        self.wait(4.0)
 
 
 class PiNormalizationTest(Scene):
@@ -1002,6 +1107,7 @@ class PiNormalizationTest(Scene):
             target_width=min(config.frame_width, config.frame_height) / 4.8,
             target_height=min(config.frame_width, config.frame_height) / 4.8,
         )
+        concatenated_strokes = [concatenate_strokes(normalized_strokes)]
 
         def build_arrow_strokes(
             strokes: list[list[tuple[float, float]]],
@@ -1028,7 +1134,7 @@ class PiNormalizationTest(Scene):
                 )
             return arrow_strokes
 
-        raw_arrows = build_arrow_strokes(normalized_strokes, ORANGE)
+        raw_arrows = build_arrow_strokes(concatenated_strokes, ORANGE)
         raw_arrows.move_to(ORIGIN)
         mapped_arrows = VGroup()
         plane_origin = plane.c2p(0, 0)
