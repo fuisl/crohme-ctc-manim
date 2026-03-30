@@ -593,6 +593,20 @@ class FeatureExtraction(Scene):
         plane.move_to(LEFT * (config.frame_width / 4))
 
         mapped_arrows = VGroup()
+        normalized_arrows = VGroup()
+        normalization_vector = MathTex(
+            r"\left(\frac{\Delta x}{d}, \frac{\Delta y}{d}\right)",
+            font_size=28,
+            color=BLUE,
+        )
+        normalization_distance = MathTex(
+            r"d=\sqrt{\Delta x^2+\Delta y^2}",
+            font_size=24,
+            color=GREY_A,
+        )
+        normalization_group = VGroup(normalization_vector, normalization_distance)
+        normalization_group.arrange(DOWN, aligned_edge=LEFT, buff=0.12)
+        normalization_group.next_to(plane, DOWN, buff=0.28)
 
         self.play(FadeIn(question, shift=UP * 0.12), run_time=0.8)
         self.play(Create(stroke_a), Create(stroke_b), run_time=1.2)
@@ -619,4 +633,33 @@ class FeatureExtraction(Scene):
             mapped_arrows.add(mapped_arrow)
             self.play(TransformFromCopy(arrow, mapped_arrow), run_time=0.45)
             self.wait(0.2)
+        self.play(FadeIn(normalization_group, shift=UP * 0.12), run_time=0.8)
+
+        normalized_display_length = plane.x_axis.get_unit_size() * 1.2
+        for mapped_arrow in mapped_arrows:
+            vector = mapped_arrow.get_end() - mapped_arrow.get_start()
+            length = np.linalg.norm(vector)
+            if length < 1e-6:
+                normalized_arrow = mapped_arrow.copy()
+            else:
+                direction = vector / length
+                normalized_arrow = Arrow(
+                    plane_origin,
+                    plane_origin + direction * normalized_display_length,
+                    buff=0,
+                    color=BLUE,
+                    stroke_width=4,
+                    tip_length=0.12,
+                    max_stroke_width_to_length_ratio=5,
+                    max_tip_length_to_length_ratio=0.22,
+                )
+            normalized_arrows.add(normalized_arrow)
+
+        self.play(
+            *[
+                Transform(mapped_arrow, normalized_arrow)
+                for mapped_arrow, normalized_arrow in zip(mapped_arrows, normalized_arrows)
+            ],
+            run_time=1.2,
+        )
         self.wait(1.0)
