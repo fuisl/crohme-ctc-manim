@@ -1,3 +1,5 @@
+import random
+
 from manim import *
 
 
@@ -76,27 +78,81 @@ class MultipleXOnNumberPlane(Scene):
         def format_point(point: tuple[float, float]) -> list[str]:
             return [f"{point[0]:.2f}", f"{point[1]:.2f}"]
 
-        stroke_matrix = Matrix(
-            [
-                format_point(stroke_a_points[0]),
-                format_point(stroke_a_points[1]),
-                [r"\vdots", r"\vdots"],
-                format_point(stroke_b_points[0]),
-                format_point(stroke_b_points[1]),
-            ],
-            h_buff=0.8,
-            v_buff=0.48,
-            bracket_h_buff=0.15,
-            bracket_v_buff=0.12,
-            element_to_mobject=MathTex,
-            element_to_mobject_config={"font_size": 24},
-        )
-        stroke_matrix.scale(0.72)
-        stroke_matrix.move_to(plane.c2p(13.1, 6.9))
-        stroke_matrix.get_rows()[0].set_color(RED)
-        stroke_matrix.get_rows()[1].set_color(RED)
-        stroke_matrix.get_rows()[3].set_color(TEAL)
-        stroke_matrix.get_rows()[4].set_color(TEAL)
+        def row_color(row_index: int) -> ManimColor:
+            if row_index in (0, 1):
+                return RED
+            if row_index in (3, 4):
+                return TEAL
+            return WHITE
+
+        delta_tracker = ValueTracker(0.0)
+
+        matrix_rows = [
+            format_point(stroke_a_points[0]),
+            format_point(stroke_a_points[1]),
+            [r"\vdots", r"\vdots"],
+            format_point(stroke_b_points[0]),
+            format_point(stroke_b_points[1]),
+        ]
+
+        def build_base_matrix() -> MobjectMatrix:
+            entry_rows = [
+                [
+                    MathTex(entry, font_size=24, color=row_color(row_index))
+                    for entry in row
+                ]
+                for row_index, row in enumerate(matrix_rows)
+            ]
+            matrix = MobjectMatrix(
+                entry_rows,
+                h_buff=0.8,
+                v_buff=0.48,
+                bracket_h_buff=0.15,
+                bracket_v_buff=0.12,
+            )
+            matrix.scale(0.72)
+            return matrix
+
+        def build_delta_matrix() -> tuple[MobjectMatrix, list[list[DecimalNumber | None]]]:
+            entry_rows: list[list[Mobject]] = []
+            delta_entries: list[list[DecimalNumber | None]] = []
+            for row_index, row in enumerate(matrix_rows):
+                current_row: list[Mobject] = []
+                current_delta_row: list[DecimalNumber | None] = []
+                for _ in row:
+                    if row_index == 2:
+                        current_row.append(MathTex(r"\vdots", font_size=24, color=YELLOW))
+                        current_delta_row.append(None)
+                    else:
+                        entry = DecimalNumber(
+                            0.0,
+                            num_decimal_places=2,
+                            color=YELLOW,
+                            font_size=24,
+                            edge_to_fix=ORIGIN,
+                        )
+                        current_row.append(entry)
+                        current_delta_row.append(entry)
+                entry_rows.append(current_row)
+                delta_entries.append(current_delta_row)
+
+            matrix = MobjectMatrix(
+                entry_rows,
+                h_buff=0.8,
+                v_buff=0.48,
+                bracket_h_buff=0.15,
+                bracket_v_buff=0.12,
+            )
+            matrix.scale(0.72)
+            return matrix, delta_entries
+
+        base_matrix = build_base_matrix()
+        delta_matrix, delta_entries = build_delta_matrix()
+        plus_sign = MathTex("+", font_size=34, color=WHITE)
+        delta_matrix.to_corner(UR, buff=0.42)
+        plus_sign.next_to(delta_matrix, LEFT, buff=0.26)
+        base_matrix.next_to(plus_sign, LEFT, buff=0.26)
+        plus_sign.move_to((base_matrix.get_right() + delta_matrix.get_left()) / 2)
 
         self.play(Create(plane), run_time=1.0)
         self.play(
@@ -119,5 +175,28 @@ class MultipleXOnNumberPlane(Scene):
             ),
             run_time=1.25,
         )
-        self.play(Write(stroke_matrix), run_time=1.0)
+        self.play(Write(base_matrix), run_time=1.0)
+        self.play(
+            AnimationGroup(
+                FadeIn(plus_sign, shift=RIGHT * 0.08),
+                FadeIn(delta_matrix, shift=RIGHT * 0.08),
+                lag_ratio=0.12,
+            ),
+            run_time=0.9,
+        )
+
+        for delta_row in delta_entries:
+            for entry in delta_row:
+                if entry is not None:
+                    entry.add_updater(lambda m: m.set_value(delta_tracker.get_value()))
+
+        rng = random.Random(7)
+        delta = rng.uniform(0.35, 0.55)
+        translation_vector = plane.c2p(delta, delta) - plane.c2p(0, 0)
+        translated_group = VGroup(stroke_a, stroke_b, sample_dots_a, sample_dots_b)
+        self.play(
+            translated_group.animate.shift(translation_vector),
+            delta_tracker.animate.set_value(delta),
+            run_time=1.0,
+        )
         self.wait(2)
