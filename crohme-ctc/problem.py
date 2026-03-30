@@ -210,11 +210,10 @@ class TinyMLP(VGroup):
 
         self.add(self.edge_groups, self.layers)
 
-        for label, color, neuron in zip(("x", "2"), (RED, TEAL), self.layers[-1]):
-            output_label = MathTex(label, color=color).scale(0.75)
-            output_label.next_to(neuron, RIGHT, buff=0.16)
+        for label, neuron in zip(("x", "2"), self.layers[-1]):
+            output_label = MathTex(label, color=WHITE).scale(0.75)
+            output_label.next_to(neuron, RIGHT, buff=0.5)
             self.output_labels.add(output_label)
-        self.add(self.output_labels)
 
     def get_activated_layer(self, layer_index: int, values: list[float] | np.ndarray) -> VGroup:
         values_array = np.array(values, dtype=float)
@@ -261,13 +260,12 @@ class CNNSegmentationDemo(Scene):
             highlight_color=BLUE_B,
             predicted_index=None,
         )
-        self.show_ambiguity()
 
     def build_layout(self):
-        self.title = Text("CNN Classification Demo", font_size=34)
+        self.title = Text("How about CNN?", font_size=34)
         self.title.to_edge(UP, buff=0.3)
 
-        self.symbol_anchor = LEFT * 4.15 + UP * 0.1
+        self.symbol_anchor = LEFT * 4.45 + UP * 0.1
         self.symbol_height = 2.2
         self.symbol_variants = {
             name: self.load_symbol(f"{name}.svg")
@@ -295,6 +293,7 @@ class CNNSegmentationDemo(Scene):
         self.network.scale(1.08)
         self.network.move_to(RIGHT * 0.2 + DOWN * 0.05)
         self.base_layers = [layer.copy() for layer in self.network.layers]
+        self.output_labels_visible = False
 
         self.class_title = Text("Classes", font_size=24)
 
@@ -307,10 +306,14 @@ class CNNSegmentationDemo(Scene):
         self.class_group.align_to(self.network, UP)
         self.class_group.shift(DOWN * 0.08)
 
-        self.stage_caption = Text("Single handwritten x", font_size=24, color=GREY_B)
+        self.stage_caption = self.make_stage_caption("x")
         self.stage_caption.next_to(self.grid_frame, DOWN, buff=0.3)
 
-        self.note = Text("Single symbols are easy. x^2 is much harder.", font_size=24, color=YELLOW)
+        self.note = Tex(
+            r"Single symbols are easy. $x^2$ is much harder.",
+            font_size=24,
+            color=YELLOW,
+        )
         self.note.to_edge(DOWN, buff=0.45)
 
     def load_symbol(self, filename: str) -> SVGMobject:
@@ -321,6 +324,14 @@ class CNNSegmentationDemo(Scene):
         symbol.scale_to_fit_height(self.symbol_height)
         symbol.move_to(self.symbol_anchor)
         return symbol
+
+    def make_stage_caption(self, symbol_name: str) -> Tex:
+        caption_map = {
+            "x": r"Single handwritten $x$",
+            "2": r"Single handwritten $2$",
+            "x2": r"Handwritten $x^2$",
+        }
+        return Tex(caption_map[symbol_name], font_size=24, color=GREY_B)
 
     def create_grid_cells(self, frame: SurroundingRectangle, rows: int, cols: int) -> VGroup:
         cells = VGroup()
@@ -375,18 +386,17 @@ class CNNSegmentationDemo(Scene):
         active_indices = self.get_active_cell_indices(symbol)
         overlay = self.grid_cells.copy()
         for index, cell in enumerate(overlay):
+            cell.set_fill(active_color, opacity=0.12)
+            cell.set_stroke(active_color, width=1.0, opacity=0.45)
             if index in active_indices:
                 cell.set_fill(active_color, opacity=0.26)
                 cell.set_stroke(active_color, width=1.2, opacity=0.9)
-            else:
-                cell.set_fill(BLUE_E, opacity=0.04)
-                cell.set_stroke(GREY_D, width=0.8, opacity=0.45)
         return overlay
 
     def build_class_panel(self) -> VGroup:
         rows = VGroup()
-        row_specs = [("x", RED, 0), ("2", TEAL, 1)]
-        for label_text, color, index in row_specs:
+        row_specs = [("x", 0), ("2", 1)]
+        for label_text, index in row_specs:
             label = MathTex(label_text, color=WHITE).scale(0.85)
             track = RoundedRectangle(
                 width=1.9,
@@ -396,29 +406,22 @@ class CNNSegmentationDemo(Scene):
                 stroke_width=1.2,
                 fill_opacity=0,
             )
-            label.set_stroke(color, width=1.2, opacity=0.9)
+            label.set_stroke(WHITE, width=1.2, opacity=0.9)
             track.set_z_index(0)
             fill = always_redraw(
-                lambda track=track, color=color, index=index: RoundedRectangle(
-                    width=max(0.001, track.width * self.score_trackers[index].get_value()),
-                    height=track.height,
-                    corner_radius=0.08,
-                    stroke_width=0,
-                    fill_color=color,
-                    fill_opacity=0.8,
-                ).move_to(
-                    track.get_left()
-                    + RIGHT * (max(0.001, track.width * self.score_trackers[index].get_value()) / 2)
-                )
+                lambda track=track, index=index: self.get_bar_fill(track, self.score_trackers[index].get_value())
             )
             fill.set_z_index(1)
-            value = always_redraw(
-                lambda color=color, index=index, track=track: DecimalNumber(
-                    self.score_trackers[index].get_value(),
-                    num_decimal_places=2,
-                    color=color,
-                    font_size=22,
-                ).next_to(track, RIGHT, buff=0.16)
+            value = DecimalNumber(
+                0,
+                num_decimal_places=2,
+                color=WHITE,
+                font_size=22,
+            )
+            value.add_updater(
+                lambda m, index=index, track=track: m.set_value(self.score_trackers[index].get_value()).next_to(
+                    track, RIGHT, buff=0.16
+                )
             )
             label.set_z_index(3)
             value.set_z_index(3)
@@ -428,6 +431,21 @@ class CNNSegmentationDemo(Scene):
             rows.add(row)
         rows.arrange(DOWN, aligned_edge=LEFT, buff=0.38)
         return rows
+
+    def get_bar_fill(self, track: RoundedRectangle, value: float) -> Mobject:
+        width = track.width * max(0.0, min(1.0, value))
+        if width <= 0.0001:
+            return VectorizedPoint(track.get_left())
+        fill = RoundedRectangle(
+            width=width,
+            height=track.height,
+            corner_radius=0.08,
+            stroke_width=0,
+            fill_color=WHITE,
+            fill_opacity=0.55,
+        )
+        fill.move_to(track.get_left() + RIGHT * (width / 2))
+        return fill
 
     def get_bar_group(self) -> VGroup:
         return VGroup(*[row[1] for row in self.class_panel])
@@ -446,7 +464,6 @@ class CNNSegmentationDemo(Scene):
                     *[FadeIn(layer, shift=RIGHT * 0.08) for layer in self.network.layers],
                     lag_ratio=0.15,
                 ),
-                LaggedStart(*[FadeIn(label) for label in self.network.output_labels], lag_ratio=0.1),
                 lag_ratio=0.0,
             ),
             FadeIn(self.class_group, shift=LEFT * 0.15),
@@ -476,18 +493,13 @@ class CNNSegmentationDemo(Scene):
         }
         return activations[symbol_name]
 
-    def pulse_full_grid_to_network(self, overlay: VGroup, symbol: Mobject, color: ManimColor):
-        token = RoundedRectangle(
-            width=0.78,
-            height=0.78,
-            corner_radius=0.08,
-            stroke_color=color,
-            stroke_width=2,
-            fill_color=color,
-            fill_opacity=0.35,
-        )
-        token.move_to(self.network.layers[0].get_left() + LEFT * 0.65)
-        return TransformFromCopy(VGroup(symbol, self.grid_frame, overlay), token)
+    def pulse_full_grid_to_network(self, overlay: VGroup, color: ManimColor):
+        input_grid = VGroup(self.grid_frame.copy(), overlay.copy())
+        input_grid.set_z_index(4)
+        target = self.network.layers[0].copy()
+        target.set_stroke(WHITE, width=2.0, opacity=0.9)
+        target.set_fill(WHITE, opacity=0.12)
+        return TransformFromCopy(input_grid, target)
 
     def classify_current_symbol(
         self,
@@ -502,7 +514,7 @@ class CNNSegmentationDemo(Scene):
         self.play(
             FadeIn(highlighted),
             Create(frame_highlight),
-            self.pulse_full_grid_to_network(highlighted, self.current_symbol, highlight_color),
+            self.pulse_full_grid_to_network(highlighted, highlight_color),
             run_time=0.9,
         )
 
@@ -517,14 +529,10 @@ class CNNSegmentationDemo(Scene):
             self.score_trackers[0].animate.set_value(scores[0]),
             self.score_trackers[1].animate.set_value(scores[1]),
         ]
-        if predicted_index is not None:
-            output_anims.append(
-                Indicate(
-                    self.network.output_labels[predicted_index],
-                    color=(RED if predicted_index == 0 else TEAL),
-                    scale_factor=1.1,
-                )
-            )
+        if not self.output_labels_visible:
+            self.add(self.network.output_labels)
+            output_anims.append(FadeIn(self.network.output_labels))
+            self.output_labels_visible = True
         self.play(*output_anims, run_time=0.6)
         self.play(FadeOut(highlighted), FadeOut(frame_highlight), run_time=0.35)
         self.wait(0.4)
@@ -542,11 +550,7 @@ class CNNSegmentationDemo(Scene):
 
     def transform_symbol(self, next_symbol_name: str):
         next_symbol = self.symbol_variants[next_symbol_name].copy()
-        next_caption_text = {
-            "2": "Single handwritten 2",
-            "x2": "Handwritten x^2",
-        }[next_symbol_name]
-        next_caption = Text(next_caption_text, font_size=24, color=GREY_B)
+        next_caption = self.make_stage_caption(next_symbol_name)
         next_caption.move_to(self.stage_caption)
         self.play(
             Transform(self.current_symbol, next_symbol),
@@ -554,13 +558,3 @@ class CNNSegmentationDemo(Scene):
             run_time=0.9,
         )
         self.current_symbol_name = next_symbol_name
-
-    def show_ambiguity(self):
-        self.play(
-            self.score_trackers[0].animate.set_value(0.50),
-            self.score_trackers[1].animate.set_value(0.50),
-            self.network.get_edge_flash(2),
-            run_time=0.7,
-        )
-        self.play(Write(self.note), run_time=0.8)
-        self.wait(2)
