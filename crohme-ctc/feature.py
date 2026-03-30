@@ -1,4 +1,4 @@
-import random
+import numpy as np
 
 from manim import *
 
@@ -85,7 +85,8 @@ class MultipleXOnNumberPlane(Scene):
                 return TEAL
             return WHITE
 
-        delta_tracker = ValueTracker(0.0)
+        delta_x_tracker = ValueTracker(0.0)
+        delta_y_tracker = ValueTracker(0.0)
 
         matrix_rows = [
             format_point(stroke_a_points[0]),
@@ -185,18 +186,157 @@ class MultipleXOnNumberPlane(Scene):
             run_time=0.9,
         )
 
-        for delta_row in delta_entries:
-            for entry in delta_row:
+        for row_index, delta_row in enumerate(delta_entries):
+            for col_index, entry in enumerate(delta_row):
                 if entry is not None:
-                    entry.add_updater(lambda m: m.set_value(delta_tracker.get_value()))
+                    if col_index == 0:
+                        entry.add_updater(
+                            lambda m: m.set_value(delta_x_tracker.get_value())
+                        )
+                    else:
+                        entry.add_updater(
+                            lambda m: m.set_value(delta_y_tracker.get_value())
+                        )
 
-        rng = random.Random(7)
-        delta = rng.uniform(0.35, 0.55)
-        translation_vector = plane.c2p(delta, delta) - plane.c2p(0, 0)
-        translated_group = VGroup(stroke_a, stroke_b, sample_dots_a, sample_dots_b)
-        self.play(
-            translated_group.animate.shift(translation_vector),
-            delta_tracker.animate.set_value(delta),
-            run_time=1.0,
-        )
+        moving_group = VGroup(stroke_a, stroke_b, sample_dots_a, sample_dots_b)
+
+        def style_shadow_item(
+            item: Mobject,
+            line_opacity: float,
+            dot_opacity: float,
+        ) -> None:
+            if isinstance(item, Dot):
+                item.set_color(GREY_B)
+                item.set_fill(GREY_B, opacity=dot_opacity)
+                item.set_stroke(GREY_B, opacity=dot_opacity)
+                return
+
+            if item.submobjects:
+                for sub_item in item.submobjects:
+                    style_shadow_item(sub_item, line_opacity, dot_opacity)
+                return
+
+            if hasattr(item, "set_stroke"):
+                item.set_stroke(color=GREY_B, opacity=line_opacity)
+            if hasattr(item, "set_fill"):
+                item.set_fill(opacity=0)
+
+        def make_shadow(
+            group: VGroup,
+            line_opacity: float = 0.22,
+            dot_opacity: float = 0.16,
+        ) -> VGroup:
+            shadow = group.copy()
+            style_shadow_item(shadow, line_opacity, dot_opacity)
+            return shadow
+
+        reference_group = make_shadow(moving_group, line_opacity=0.22, dot_opacity=0.14)
+        shadow_history = VGroup(reference_group)
+        self.play(FadeIn(reference_group), run_time=0.35)
+        self.bring_to_front(stroke_a, stroke_b, sample_dots_a, sample_dots_b)
+
+        original_center = moving_group.get_center().copy()
+        original_center_coord = plane.p2c(original_center)[:2]
+
+        def build_displacement_overlay() -> VGroup:
+            current_center = moving_group.get_center()
+            if np.linalg.norm(current_center - original_center) < 1e-3:
+                return VGroup()
+
+            corner = np.array([current_center[0], original_center[1], 0.0])
+            arrow = Arrow(
+                original_center,
+                current_center,
+                buff=0.12,
+                stroke_width=3,
+                color=YELLOW,
+                max_stroke_width_to_length_ratio=8,
+            )
+            dx_line = DashedLine(
+                original_center,
+                corner,
+                dash_length=0.08,
+                dashed_ratio=0.55,
+                color=YELLOW,
+                stroke_width=1.8,
+            )
+            dy_line = DashedLine(
+                corner,
+                current_center,
+                dash_length=0.08,
+                dashed_ratio=0.55,
+                color=YELLOW,
+                stroke_width=1.8,
+            )
+
+            elbow_size = 0.16
+            elbow = VGroup(
+                DashedLine(
+                    corner + LEFT * elbow_size,
+                    corner,
+                    dash_length=0.04,
+                    dashed_ratio=0.55,
+                    color=YELLOW,
+                    stroke_width=1.8,
+                ),
+                DashedLine(
+                    corner,
+                    corner + UP * elbow_size,
+                    dash_length=0.04,
+                    dashed_ratio=0.55,
+                    color=YELLOW,
+                    stroke_width=1.8,
+                ),
+            )
+
+            dx_label = MathTex(r"\Delta x", font_size=24, color=YELLOW)
+            dx_label.next_to(
+                dx_line,
+                DOWN if current_center[1] >= original_center[1] else UP,
+                buff=0.08,
+            )
+            dy_label = MathTex(r"\Delta y", font_size=24, color=YELLOW)
+            dy_label.next_to(
+                dy_line,
+                RIGHT if current_center[0] >= original_center[0] else LEFT,
+                buff=0.08,
+            )
+            return VGroup(dx_line, dy_line, elbow, arrow, dx_label, dy_label)
+
+        displacement_overlay = always_redraw(build_displacement_overlay)
+        self.add(displacement_overlay)
+
+        target_coords = [
+            (10.9, 2.45),
+            (3.0, 6.35),
+            (7.65, 4.25),
+        ]
+
+        for target_x, target_y in target_coords:
+            target_center = plane.c2p(target_x, target_y)
+            dx = target_x - original_center_coord[0]
+            dy = target_y - original_center_coord[1]
+            self.play(
+                moving_group.animate.shift(target_center - moving_group.get_center()),
+                delta_x_tracker.animate.set_value(dx),
+                delta_y_tracker.animate.set_value(dy),
+                run_time=1.0,
+            )
+            landing_shadow = make_shadow(
+                moving_group,
+                line_opacity=0.28,
+                dot_opacity=0.18,
+            )
+            shadow_history.add(landing_shadow)
+            self.play(FadeIn(landing_shadow), run_time=0.18)
+            self.bring_to_front(
+                stroke_a,
+                stroke_b,
+                sample_dots_a,
+                sample_dots_b,
+                displacement_overlay,
+                base_matrix,
+                plus_sign,
+                delta_matrix,
+            )
         self.wait(2)
