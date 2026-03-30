@@ -235,202 +235,6 @@ class Stroke(Scene):
         )
         self.wait(1)
 
-
-class StrokeToX(Scene):
-    def construct(self):
-        plane = NumberPlane(
-            x_range=[0, 8, 1],
-            y_range=[0, 3.5, 1],
-            x_length=7,
-            y_length=4,
-            background_line_style={
-                "stroke_color": GREY_B,
-                "stroke_opacity": 0.35,
-                "stroke_width": 1,
-            },
-            axis_config={"color": WHITE, "stroke_width": 2},
-            faded_line_ratio=2,
-        )
-        axes = plane
-        plane.to_edge(LEFT, buff=0.7).shift(DOWN * 0.2)
-
-        x_label = axes.get_x_axis_label("x")
-        y_label = axes.get_y_axis_label("y")
-
-        source_stroke_points = [
-            (1.10, 2.15),
-            (1.55, 1.95),
-            (2.00, 1.75),
-            (2.50, 1.90),
-            (2.95, 2.05),
-            (3.45, 1.70),
-            (3.90, 1.35),
-        ]
-        stroke_a_points, stroke_b_points = get_curvy_x_strokes()
-
-        source_stroke = VMobject(color=WHITE, stroke_width=5)
-        source_stroke.set_points_smoothly(
-            [axes.c2p(x, y) for x, y in source_stroke_points]
-        )
-
-        stroke_a = VMobject(color=WHITE, stroke_width=5)
-        stroke_a.set_points_smoothly([axes.c2p(x, y) for x, y in stroke_a_points])
-
-        stroke_b = VMobject(color=WHITE, stroke_width=5)
-        stroke_b.set_points_smoothly([axes.c2p(x, y) for x, y in stroke_b_points])
-
-        morph_text = Text("One stroke becomes handwritten x", font_size=30, color=WHITE)
-        morph_text.next_to(source_stroke, UP, buff=0.5)
-
-        progress = ValueTracker(0)
-
-        dot_a = Dot(color=RED, radius=0.09)
-        dot_b = Dot(color=TEAL, radius=0.09)
-        dot_a.add_updater(
-            lambda m: m.move_to(stroke_a.point_from_proportion(progress.get_value()))
-        )
-        dot_b.add_updater(
-            lambda m: m.move_to(stroke_b.point_from_proportion(progress.get_value()))
-        )
-        dot_a.move_to(stroke_a.point_from_proportion(0))
-        dot_b.move_to(stroke_b.point_from_proportion(0))
-
-        def get_path_components(path: VMobject, alpha_value: float) -> tuple[float, float]:
-            x_value, y_value = axes.p2c(path.point_from_proportion(alpha_value))[:2]
-            return float(x_value), float(y_value)
-
-        def format_path_coordinate(path: VMobject, alpha_value: float) -> str:
-            x_value, y_value = get_path_components(path, alpha_value)
-            return f"[{x_value:.2f}, {y_value:.2f}]"
-
-        live_label_a = always_redraw(
-            lambda: Text(
-                format_path_coordinate(stroke_a, progress.get_value()),
-                font_size=20,
-                color=RED,
-            ).next_to(dot_a, UL, buff=0.2)
-        )
-        live_label_b = always_redraw(
-            lambda: Text(
-                format_path_coordinate(stroke_b, progress.get_value()),
-                font_size=20,
-                color=TEAL,
-            ).next_to(dot_b, DR, buff=0.2)
-        )
-
-        panel_a = RoundedRectangle(
-            width=2.2,
-            height=5.1,
-            corner_radius=0.14,
-            stroke_color=RED,
-            stroke_width=2,
-        )
-        panel_b = RoundedRectangle(
-            width=2.2,
-            height=5.1,
-            corner_radius=0.14,
-            stroke_color=TEAL,
-            stroke_width=2,
-        )
-        panel_b.to_edge(RIGHT, buff=0.25).shift(DOWN * 0.15)
-        panel_a.next_to(panel_b, LEFT, buff=0.18)
-
-        list_title_a = Text("Stroke 1", font_size=22, color=RED)
-        list_title_a.move_to(panel_a.get_top() + DOWN * 0.28)
-        list_title_b = Text("Stroke 2", font_size=22, color=TEAL)
-        list_title_b.move_to(panel_b.get_top() + DOWN * 0.28)
-
-        entries_a = VGroup()
-        entries_b = VGroup()
-
-        def place_entries(entries: VGroup, title: Text, panel: RoundedRectangle) -> None:
-            if len(entries) == 0:
-                return
-            entries.arrange(DOWN, aligned_edge=LEFT, buff=0.08)
-            entries.next_to(title, DOWN, aligned_edge=LEFT, buff=0.14)
-            entries.align_to(panel, LEFT).shift(RIGHT * 0.18)
-
-        def get_snapshot(path: VMobject, dot: Dot, color: ManimColor, side: Vector) -> Text:
-            snapshot = Text(
-                format_path_coordinate(path, progress.get_value()),
-                font_size=20,
-                color=color,
-            )
-            snapshot.next_to(dot, side, buff=0.2)
-            return snapshot
-
-        def prepare_entries() -> tuple[Text, Text, Text, Text]:
-            entry_a = Text(
-                format_path_coordinate(stroke_a, progress.get_value()),
-                font_size=16,
-                color=RED,
-            )
-            entry_b = Text(
-                format_path_coordinate(stroke_b, progress.get_value()),
-                font_size=16,
-                color=TEAL,
-            )
-            entries_a.add(entry_a)
-            entries_b.add(entry_b)
-            place_entries(entries_a, list_title_a, panel_a)
-            place_entries(entries_b, list_title_b, panel_b)
-            source_a = get_snapshot(stroke_a, dot_a, RED, UL)
-            source_b = get_snapshot(stroke_b, dot_b, TEAL, DR)
-            print(f"stroke_1 {entry_a.text}")
-            print(f"stroke_2 {entry_b.text}")
-            return entry_a, entry_b, source_a, source_b
-
-        self.play(Create(plane), Write(x_label), Write(y_label), run_time=1.6)
-        self.play(Create(source_stroke), run_time=1)
-        # self.play(Write(morph_text), run_time=0.7)
-        # self.play(FadeOut(morph_text), run_time=0.35)
-        self.play(
-            ReplacementTransform(source_stroke.copy(), stroke_a),
-            ReplacementTransform(source_stroke, stroke_b),
-            run_time=1.2,
-            rate_func=smooth,
-        )
-
-        self.play(
-            FadeIn(dot_a),
-            FadeIn(dot_b),
-            FadeIn(live_label_a),
-            FadeIn(live_label_b),
-            FadeIn(panel_a),
-            FadeIn(panel_b),
-            FadeIn(list_title_a),
-            FadeIn(list_title_b),
-            run_time=0.4,
-        )
-
-        dt = 0.28
-        step = 0.08
-
-        while progress.get_value() < 1:
-            entry_a, entry_b, source_a, source_b = prepare_entries()
-            self.add(source_a, source_b)
-
-            next_progress = min(progress.get_value() + step, 1)
-            self.play(
-                progress.animate.set_value(next_progress),
-                TransformFromCopy(source_a, entry_a),
-                TransformFromCopy(source_b, entry_b),
-                run_time=dt,
-                rate_func=smooth,
-            )
-            self.remove(source_a, source_b)
-
-        entry_a, entry_b, source_a, source_b = prepare_entries()
-        self.add(source_a, source_b)
-        self.play(
-            TransformFromCopy(source_a, entry_a),
-            TransformFromCopy(source_b, entry_b),
-            run_time=0.25,
-        )
-        self.remove(source_a, source_b)
-        self.wait(1)
-
-
 class SparseXReconstruction(Scene):
     def construct(self):
         plane = NumberPlane(
@@ -454,14 +258,11 @@ class SparseXReconstruction(Scene):
 
         stroke_a_points, stroke_b_points = get_curvy_x_strokes()
 
-        smooth_a = VMobject(color=GREY_A, stroke_width=5)
+        smooth_a = VMobject(color=WHITE, stroke_width=5)
         smooth_a.set_points_smoothly([axes.c2p(x, y) for x, y in stroke_a_points])
 
-        smooth_b = VMobject(color=GREY_A, stroke_width=5)
+        smooth_b = VMobject(color=WHITE, stroke_width=5)
         smooth_b.set_points_smoothly([axes.c2p(x, y) for x, y in stroke_b_points])
-
-        title = Text("Sparse samples still reconstruct x", font_size=30, color=WHITE)
-        title.to_edge(UP, buff=0.35)
 
         sample_alphas = [i / 5 for i in range(6)]
         sampled_points_a = [
@@ -481,32 +282,101 @@ class SparseXReconstruction(Scene):
         dot_a = Dot(color=RED, radius=0.09).move_to(sampled_points_a[0])
         dot_b = Dot(color=TEAL, radius=0.09).move_to(sampled_points_b[0])
 
-        sparse_label = Text("Sparse coordinate samples", font_size=24, color=YELLOW)
-        sparse_label.to_edge(RIGHT, buff=0.45).shift(UP * 2.2)
+        def format_sample(point: np.ndarray) -> str:
+            x_value, y_value = axes.p2c(point)[:2]
+            return f"[{float(x_value):.2f}, {float(y_value):.2f}]"
 
-        reconstruction_label = Text(
-            "Straight-line reconstruction",
-            font_size=24,
-            color=YELLOW,
-        )
-        reconstruction_label.to_edge(RIGHT, buff=0.45).shift(DOWN * 0.2)
+        list_font = "Menlo"
+        outer_open = Text("[", font_size=22, color=WHITE, font=list_font)
+        outer_close = Text("]", font_size=22, color=WHITE, font=list_font)
+        stroke_a_open = Text("  [", font_size=18, color=RED, font=list_font)
+        stroke_a_close = Text("  ],", font_size=18, color=RED, font=list_font)
+        stroke_b_open = Text("  [", font_size=18, color=TEAL, font=list_font)
+        stroke_b_close = Text("  ]", font_size=18, color=TEAL, font=list_font)
+
+        entries_a = VGroup()
+        entries_b = VGroup()
+
+        list_center = plane.get_right() + RIGHT * 1.55
+
+        def layout_coordinate_lists() -> None:
+            lines = [outer_open, stroke_a_open]
+            lines.extend(entries_a)
+            lines.append(stroke_a_close)
+            lines.append(stroke_b_open)
+            lines.extend(entries_b)
+            lines.append(stroke_b_close)
+            lines.append(outer_close)
+
+            block = VGroup(*lines)
+            block.arrange(DOWN, aligned_edge=LEFT, buff=0.035)
+            block.move_to(list_center)
+            block.align_to(list_center + LEFT * 0.9, LEFT)
+
+        def get_snapshot(point: np.ndarray, color: ManimColor, direction: Vector) -> Text:
+            snapshot = Text(
+                format_sample(point),
+                font_size=18,
+                color=color,
+                font=list_font,
+            )
+            snapshot.next_to(point, direction, buff=0.15)
+            return snapshot
+
+        def prepare_entries(index: int) -> tuple[Text, Text, Text, Text]:
+            entry_a = Text(
+                f"    {format_sample(sampled_points_a[index])},",
+                font_size=16,
+                color=RED,
+                font=list_font,
+            )
+            suffix_b = "," if index < len(sample_alphas) - 1 else ""
+            entry_b = Text(
+                f"    {format_sample(sampled_points_b[index])}{suffix_b}",
+                font_size=16,
+                color=TEAL,
+                font=list_font,
+            )
+            entries_a.add(entry_a)
+            entries_b.add(entry_b)
+            layout_coordinate_lists()
+            source_a = get_snapshot(sampled_points_a[index], RED, UL)
+            source_b = get_snapshot(sampled_points_b[index], TEAL, DR)
+            print(f"stroke_1 {entry_a.text}")
+            print(f"stroke_2 {entry_b.text}")
+            return entry_a, entry_b, source_a, source_b
 
         polyline_a = VMobject(color=RED, stroke_width=6)
         polyline_a.set_points_as_corners(sampled_points_a)
         polyline_b = VMobject(color=TEAL, stroke_width=6)
         polyline_b.set_points_as_corners(sampled_points_b)
 
-        self.play(Create(plane), Write(x_label), Write(y_label), run_time=1.6)
-        self.play(Write(title), run_time=0.8)
-        self.play(Create(smooth_a), Create(smooth_b), run_time=1)
-        self.play(FadeIn(dot_a), FadeIn(dot_b), FadeIn(sparse_label), run_time=0.3)
+        layout_coordinate_lists()
+        list_group = VGroup(
+            outer_open,
+            outer_close,
+            stroke_a_open,
+            stroke_a_close,
+            stroke_b_open,
+            stroke_b_close,
+            entries_a,
+            entries_b,
+        )
+
+        self.add(plane, x_label, y_label, smooth_a, smooth_b)
+        self.play(FadeIn(dot_a), FadeIn(dot_b), FadeIn(list_group), run_time=0.25)
 
         for index in range(len(sample_alphas)):
+            entry_a, entry_b, source_a, source_b = prepare_entries(index)
+            self.add(source_a, source_b)
             self.play(
                 FadeIn(sample_dots_a[index], scale=0.6),
                 FadeIn(sample_dots_b[index], scale=0.6),
-                run_time=0.08,
+                TransformFromCopy(source_a, entry_a),
+                TransformFromCopy(source_b, entry_b),
+                run_time=0.18,
             )
+            self.remove(source_a, source_b)
 
             if index < len(sample_alphas) - 1:
                 self.play(
@@ -517,7 +387,6 @@ class SparseXReconstruction(Scene):
                 )
 
         self.play(
-            FadeIn(reconstruction_label),
             smooth_a.animate.set_stroke(opacity=0.35),
             smooth_b.animate.set_stroke(opacity=0.35),
             run_time=0.4,
