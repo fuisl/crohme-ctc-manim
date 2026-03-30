@@ -210,8 +210,8 @@ class TinyMLP(VGroup):
 
         self.add(self.edge_groups, self.layers)
 
-        for label, neuron in zip(("x", "2"), self.layers[-1]):
-            output_label = MathTex(label, color=YELLOW).scale(0.75)
+        for label, color, neuron in zip(("x", "2"), (RED, TEAL), self.layers[-1]):
+            output_label = MathTex(label, color=color).scale(0.75)
             output_label.next_to(neuron, RIGHT, buff=0.16)
             self.output_labels.add(output_label)
         self.add(self.output_labels)
@@ -238,26 +238,48 @@ class TinyMLP(VGroup):
 class CNNSegmentationDemo(Scene):
     def construct(self):
         self.build_layout()
-        self.introduce_equation()
-        self.run_full_pass()
+        self.introduce_scene()
+        self.classify_current_symbol(
+            scores=[0.93, 0.07],
+            activations=self.get_demo_activations("x"),
+            highlight_color=RED,
+            predicted_index=0,
+        )
+        self.reset_network()
+        self.transform_symbol("2")
+        self.classify_current_symbol(
+            scores=[0.08, 0.92],
+            activations=self.get_demo_activations("2"),
+            highlight_color=TEAL,
+            predicted_index=1,
+        )
+        self.reset_network()
+        self.transform_symbol("x2")
+        self.classify_current_symbol(
+            scores=[0.52, 0.48],
+            activations=self.get_demo_activations("x2"),
+            highlight_color=BLUE_B,
+            predicted_index=None,
+        )
         self.show_ambiguity()
 
     def build_layout(self):
-        self.title = Text("Segmenting Handwritten x^2", font_size=34)
+        self.title = Text("CNN Classification Demo", font_size=34)
         self.title.to_edge(UP, buff=0.3)
 
-        svg_path = Path(__file__).resolve().parent / "assets" / "x2.svg"
-        equation_svg = SVGMobject(str(svg_path))
-        equation_svg.set_fill(WHITE, opacity=1)
-        equation_svg.set_stroke(WHITE, width=0.5, opacity=0.4)
-        equation_svg.scale_to_fit_height(2.2)
-        equation_svg.to_edge(LEFT, buff=1.0).shift(UP * 0.1)
+        self.symbol_anchor = LEFT * 4.15 + UP * 0.1
+        self.symbol_height = 2.2
+        self.symbol_variants = {
+            name: self.load_symbol(f"{name}.svg")
+            for name in ("x", "2", "x2")
+        }
+        self.current_symbol_name = "x"
+        self.current_symbol = self.symbol_variants[self.current_symbol_name].copy()
 
-        self.x_glyph = equation_svg[0]
-        self.two_glyph = equation_svg[1]
-        self.equation_svg = equation_svg
-
-        grid_side = max(equation_svg.width, equation_svg.height) + 0.55
+        grid_side = max(
+            max(symbol.width, symbol.height)
+            for symbol in self.symbol_variants.values()
+        ) + 0.55
         grid_frame = RoundedRectangle(
             width=grid_side,
             height=grid_side,
@@ -265,32 +287,40 @@ class CNNSegmentationDemo(Scene):
             corner_radius=0.08,
             stroke_width=1.0,
         )
-        grid_frame.move_to(equation_svg)
+        grid_frame.move_to(self.symbol_anchor)
         self.grid_frame = grid_frame
         self.grid_cells = self.create_grid_cells(grid_frame, rows=8, cols=8)
-        self.active_cell_indices = {
-            index
-            for index, cell in enumerate(self.grid_cells)
-            if self.cell_in_glyph_bounds(cell, self.x_glyph)
-            or self.cell_in_glyph_bounds(cell, self.two_glyph)
-        }
 
         self.network = TinyMLP(layer_sizes=(10, 8, 6, 2), layer_buff=0.92, neuron_buff=0.17)
         self.network.scale(1.08)
         self.network.move_to(RIGHT * 0.2 + DOWN * 0.05)
+        self.base_layers = [layer.copy() for layer in self.network.layers]
 
         self.class_title = Text("Classes", font_size=24)
 
-        self.score_trackers = [ValueTracker(0.5), ValueTracker(0.5)]
+        self.score_trackers = [ValueTracker(0.0), ValueTracker(0.0)]
         self.class_panel = self.build_class_panel()
+        self.class_title.next_to(self.class_panel, UP, buff=0.25)
+        self.class_title.set_x(self.get_bar_group().get_center()[0])
         self.class_group = VGroup(self.class_title, self.class_panel)
-        self.class_group.arrange(DOWN, aligned_edge=LEFT, buff=0.25)
-        self.class_group.next_to(self.network, RIGHT, buff=0.75)
+        self.class_group.next_to(self.network, RIGHT, buff=0.55)
         self.class_group.align_to(self.network, UP)
-        self.class_group.shift(DOWN * 0.1)
+        self.class_group.shift(DOWN * 0.08)
 
-        self.note = Text("Ambiguous handwriting: x or 2?", font_size=24, color=YELLOW)
+        self.stage_caption = Text("Single handwritten x", font_size=24, color=GREY_B)
+        self.stage_caption.next_to(self.grid_frame, DOWN, buff=0.3)
+
+        self.note = Text("Single symbols are easy. x^2 is much harder.", font_size=24, color=YELLOW)
         self.note.to_edge(DOWN, buff=0.45)
+
+    def load_symbol(self, filename: str) -> SVGMobject:
+        svg_path = Path(__file__).resolve().parent / "assets" / filename
+        symbol = SVGMobject(str(svg_path))
+        symbol.set_fill(WHITE, opacity=1)
+        symbol.set_stroke(WHITE, width=0.5, opacity=0.4)
+        symbol.scale_to_fit_height(self.symbol_height)
+        symbol.move_to(self.symbol_anchor)
+        return symbol
 
     def create_grid_cells(self, frame: SurroundingRectangle, rows: int, cols: int) -> VGroup:
         cells = VGroup()
@@ -322,20 +352,32 @@ class CNNSegmentationDemo(Scene):
                 cells.add(rect)
         return cells
 
-    def cell_in_glyph_bounds(self, cell: Mobject, glyph: Mobject) -> bool:
-        left = glyph.get_left()[0] - 0.05
-        right = glyph.get_right()[0] + 0.05
-        bottom = glyph.get_bottom()[1] - 0.05
-        top = glyph.get_top()[1] + 0.05
+    def cell_in_mobject_bounds(self, cell: Mobject, mobject: Mobject) -> bool:
+        left = mobject.get_left()[0] - 0.05
+        right = mobject.get_right()[0] + 0.05
+        bottom = mobject.get_bottom()[1] - 0.05
+        top = mobject.get_top()[1] + 0.05
         center = cell.get_center()
         return left <= center[0] <= right and bottom <= center[1] <= top
 
-    def get_grid_activity_overlay(self) -> VGroup:
+    def get_symbol_parts(self, symbol: Mobject) -> list[Mobject]:
+        return list(symbol.submobjects) if len(symbol.submobjects) > 0 else [symbol]
+
+    def get_active_cell_indices(self, symbol: Mobject) -> set[int]:
+        parts = self.get_symbol_parts(symbol)
+        return {
+            index
+            for index, cell in enumerate(self.grid_cells)
+            if any(self.cell_in_mobject_bounds(cell, part) for part in parts)
+        }
+
+    def get_grid_activity_overlay(self, symbol: Mobject, active_color: ManimColor) -> VGroup:
+        active_indices = self.get_active_cell_indices(symbol)
         overlay = self.grid_cells.copy()
         for index, cell in enumerate(overlay):
-            if index in self.active_cell_indices:
-                cell.set_fill(BLUE_C, opacity=0.3)
-                cell.set_stroke(BLUE_B, width=1.0, opacity=0.9)
+            if index in active_indices:
+                cell.set_fill(active_color, opacity=0.26)
+                cell.set_stroke(active_color, width=1.2, opacity=0.9)
             else:
                 cell.set_fill(BLUE_E, opacity=0.04)
                 cell.set_stroke(GREY_D, width=0.8, opacity=0.45)
@@ -345,27 +387,31 @@ class CNNSegmentationDemo(Scene):
         rows = VGroup()
         row_specs = [("x", RED, 0), ("2", TEAL, 1)]
         for label_text, color, index in row_specs:
-            label = MathTex(label_text, color=color)
+            label = MathTex(label_text, color=WHITE).scale(0.85)
             track = RoundedRectangle(
-                width=1.75,
-                height=0.22,
+                width=1.9,
+                height=0.24,
                 corner_radius=0.08,
                 stroke_color=GREY_C,
                 stroke_width=1.2,
                 fill_opacity=0,
             )
+            label.set_stroke(color, width=1.2, opacity=0.9)
+            track.set_z_index(0)
             fill = always_redraw(
-                lambda track=track, color=color, index=index: Rectangle(
-                    width=max(0.04, track.width * self.score_trackers[index].get_value()),
+                lambda track=track, color=color, index=index: RoundedRectangle(
+                    width=max(0.001, track.width * self.score_trackers[index].get_value()),
                     height=track.height,
+                    corner_radius=0.08,
                     stroke_width=0,
                     fill_color=color,
-                    fill_opacity=0.85,
+                    fill_opacity=0.8,
                 ).move_to(
                     track.get_left()
-                    + RIGHT * (max(0.04, track.width * self.score_trackers[index].get_value()) / 2)
+                    + RIGHT * (max(0.001, track.width * self.score_trackers[index].get_value()) / 2)
                 )
             )
+            fill.set_z_index(1)
             value = always_redraw(
                 lambda color=color, index=index, track=track: DecimalNumber(
                     self.score_trackers[index].get_value(),
@@ -374,52 +420,92 @@ class CNNSegmentationDemo(Scene):
                     font_size=22,
                 ).next_to(track, RIGHT, buff=0.16)
             )
+            label.set_z_index(3)
+            value.set_z_index(3)
             row = VGroup(label, track, fill, value)
             label.move_to(ORIGIN)
-            track.next_to(label, RIGHT, buff=0.22)
+            track.next_to(label, RIGHT, buff=0.35)
             rows.add(row)
         rows.arrange(DOWN, aligned_edge=LEFT, buff=0.38)
         return rows
 
-    def introduce_equation(self):
+    def get_bar_group(self) -> VGroup:
+        return VGroup(*[row[1] for row in self.class_panel])
+
+    def introduce_scene(self):
         self.add(self.title)
-        self.play(FadeIn(self.equation_svg, shift=RIGHT * 0.2), run_time=0.8)
+        self.play(FadeIn(self.current_symbol, shift=RIGHT * 0.2), Write(self.stage_caption), run_time=0.8)
         self.play(Create(self.grid_frame), FadeIn(self.grid_cells), run_time=0.9)
-        self.play(FadeIn(self.network, lag_ratio=0.1), FadeIn(self.class_group), run_time=0.8)
+        self.play(
+            AnimationGroup(
+                LaggedStart(
+                    *[Create(edge_group) for edge_group in self.network.edge_groups],
+                    lag_ratio=0.18,
+                ),
+                LaggedStart(
+                    *[FadeIn(layer, shift=RIGHT * 0.08) for layer in self.network.layers],
+                    lag_ratio=0.15,
+                ),
+                LaggedStart(*[FadeIn(label) for label in self.network.output_labels], lag_ratio=0.1),
+                lag_ratio=0.0,
+            ),
+            FadeIn(self.class_group, shift=LEFT * 0.15),
+            run_time=1.2,
+        )
 
-    def get_demo_activations(self) -> list[list[float]]:
-        return [
-            [0.93, 0.84, 0.76, 0.70, 0.58, 0.47, 0.39, 0.31, 0.20, 0.12],
-            [0.86, 0.74, 0.67, 0.59, 0.52, 0.46, 0.38, 0.24],
-            [0.72, 0.63, 0.55, 0.48, 0.41, 0.34],
-            [0.52, 0.48],
-        ]
+    def get_demo_activations(self, symbol_name: str) -> list[list[float]]:
+        activations = {
+            "x": [
+                [0.96, 0.88, 0.79, 0.66, 0.52, 0.33, 0.22, 0.14, 0.07, 0.03],
+                [0.91, 0.78, 0.62, 0.45, 0.30, 0.21, 0.11, 0.05],
+                [0.89, 0.55, 0.28, 0.16, 0.09, 0.04],
+                [0.93, 0.07],
+            ],
+            "2": [
+                [0.08, 0.14, 0.23, 0.34, 0.51, 0.66, 0.78, 0.86, 0.94, 0.74],
+                [0.12, 0.26, 0.41, 0.60, 0.74, 0.83, 0.91, 0.68],
+                [0.10, 0.28, 0.49, 0.73, 0.88, 0.95],
+                [0.08, 0.92],
+            ],
+            "x2": [
+                [0.93, 0.84, 0.76, 0.70, 0.58, 0.47, 0.39, 0.31, 0.20, 0.12],
+                [0.86, 0.74, 0.67, 0.59, 0.52, 0.46, 0.38, 0.24],
+                [0.72, 0.63, 0.55, 0.48, 0.41, 0.34],
+                [0.52, 0.48],
+            ],
+        }
+        return activations[symbol_name]
 
-    def pulse_full_grid_to_network(self, overlay: VGroup):
+    def pulse_full_grid_to_network(self, overlay: VGroup, symbol: Mobject, color: ManimColor):
         token = RoundedRectangle(
             width=0.78,
             height=0.78,
             corner_radius=0.08,
-            stroke_color=BLUE_B,
+            stroke_color=color,
             stroke_width=2,
-            fill_color=BLUE_E,
+            fill_color=color,
             fill_opacity=0.35,
         )
         token.move_to(self.network.layers[0].get_left() + LEFT * 0.65)
-        return TransformFromCopy(VGroup(self.equation_svg, self.grid_frame, overlay), token)
+        return TransformFromCopy(VGroup(symbol, self.grid_frame, overlay), token)
 
-    def run_full_pass(self):
-        highlighted = self.get_grid_activity_overlay()
+    def classify_current_symbol(
+        self,
+        scores: list[float],
+        activations: list[list[float]],
+        highlight_color: ManimColor,
+        predicted_index: int | None,
+    ):
+        highlighted = self.get_grid_activity_overlay(self.current_symbol, highlight_color)
         frame_highlight = self.grid_frame.copy()
-        frame_highlight.set_stroke(BLUE_B, width=2.0)
+        frame_highlight.set_stroke(highlight_color, width=2.0)
         self.play(
             FadeIn(highlighted),
             Create(frame_highlight),
-            self.pulse_full_grid_to_network(highlighted),
+            self.pulse_full_grid_to_network(highlighted, self.current_symbol, highlight_color),
             run_time=0.9,
         )
 
-        activations = self.get_demo_activations()
         for layer_index, layer_values in enumerate(activations):
             target_layer = self.network.get_activated_layer(layer_index, layer_values)
             animations = [Transform(self.network.layers[layer_index], target_layer)]
@@ -427,14 +513,47 @@ class CNNSegmentationDemo(Scene):
                 animations.append(self.network.get_edge_flash(layer_index - 1))
             self.play(*animations, run_time=0.55)
 
-        self.play(
-            self.score_trackers[0].animate.set_value(0.52),
-            self.score_trackers[1].animate.set_value(0.48),
-            Indicate(self.network.output_labels[0], color=RED, scale_factor=1.1),
-            Indicate(self.network.output_labels[1], color=TEAL, scale_factor=1.1),
-            run_time=0.6,
-        )
+        output_anims = [
+            self.score_trackers[0].animate.set_value(scores[0]),
+            self.score_trackers[1].animate.set_value(scores[1]),
+        ]
+        if predicted_index is not None:
+            output_anims.append(
+                Indicate(
+                    self.network.output_labels[predicted_index],
+                    color=(RED if predicted_index == 0 else TEAL),
+                    scale_factor=1.1,
+                )
+            )
+        self.play(*output_anims, run_time=0.6)
         self.play(FadeOut(highlighted), FadeOut(frame_highlight), run_time=0.35)
+        self.wait(0.4)
+
+    def reset_network(self):
+        self.play(
+            *[
+                Transform(layer, base_layer.copy())
+                for layer, base_layer in zip(self.network.layers, self.base_layers)
+            ],
+            self.score_trackers[0].animate.set_value(0.0),
+            self.score_trackers[1].animate.set_value(0.0),
+            run_time=0.45,
+        )
+
+    def transform_symbol(self, next_symbol_name: str):
+        next_symbol = self.symbol_variants[next_symbol_name].copy()
+        next_caption_text = {
+            "2": "Single handwritten 2",
+            "x2": "Handwritten x^2",
+        }[next_symbol_name]
+        next_caption = Text(next_caption_text, font_size=24, color=GREY_B)
+        next_caption.move_to(self.stage_caption)
+        self.play(
+            Transform(self.current_symbol, next_symbol),
+            Transform(self.stage_caption, next_caption),
+            run_time=0.9,
+        )
+        self.current_symbol_name = next_symbol_name
 
     def show_ambiguity(self):
         self.play(
