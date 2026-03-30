@@ -502,3 +502,89 @@ class MultipleXOnNumberPlane(Scene):
         self.wait(3)
         self.play(TransformMatchingShapes(question_one, question_two), run_time=2.0)
         self.wait(2)
+
+class FeatureExtraction(Scene):
+    def construct(self):
+        question = Tex(
+            r"\text{How do we human know how to write this letter }x\text{?}",
+            font_size=34,
+            color=WHITE,
+        )
+        question.scale_to_fit_width(config.frame_width - 1.0)
+        question.to_edge(UP, buff=0.45)
+        movement_question = Tex(
+            r"\text{How do we extract movement?}",
+            font_size=34,
+            color=WHITE,
+        )
+        movement_question.scale_to_fit_height(question.height)
+        movement_question.move_to(question)
+
+        stroke_a_points, stroke_b_points = get_curvy_x_strokes()
+
+        def build_stroke(
+            points: list[tuple[float, float]],
+            color: ManimColor,
+            stroke_width: float = 12,
+        ) -> VMobject:
+            stroke = VMobject(color=color, stroke_width=stroke_width)
+            stroke.set_points_smoothly(
+                [np.array([x, y, 0.0]) for x, y in points]
+            )
+            return stroke
+
+        def build_movement_steps(
+            points: list[tuple[float, float]],
+            color: ManimColor,
+        ) -> VGroup:
+            point_array = [np.array([x, y, 0.0]) for x, y in points]
+            arrows = VGroup(
+                *[
+                    Arrow(
+                        start,
+                        end,
+                        buff=0.04,
+                        color=color,
+                        stroke_width=4,
+                        tip_length=0.09,
+                        max_stroke_width_to_length_ratio=5,
+                        max_tip_length_to_length_ratio=0.22,
+                    )
+                    for start, end in zip(point_array[:-1], point_array[1:])
+                ]
+            )
+            return arrows
+
+        stroke_a = build_stroke(stroke_a_points, WHITE)
+        stroke_b = build_stroke(stroke_b_points, WHITE)
+        movement_points = stroke_a_points + list(reversed(stroke_b_points))
+        movement_arrows = build_movement_steps(movement_points, BLUE)
+        letter_x = VGroup(stroke_a, stroke_b)
+        visual_group = VGroup(letter_x, movement_arrows)
+        target_x_size = min(config.frame_width, config.frame_height) / 5
+        visual_group.scale_to_fit_width(target_x_size)
+        if letter_x.height > target_x_size:
+            visual_group.scale_to_fit_height(target_x_size)
+        visual_group.move_to(ORIGIN)
+
+        answer = Tex(
+            r"\text{Movement}",
+            font_size=32,
+            color=BLUE,
+        )
+        answer.next_to(letter_x, DOWN, buff=0.55)
+
+        self.play(FadeIn(question, shift=UP * 0.12), run_time=0.8)
+        self.play(Create(stroke_a), Create(stroke_b), run_time=1.2)
+        self.wait(1)
+        self.play(FadeIn(answer, shift=UP * 0.12), run_time=0.8)
+        for arrow in movement_arrows:
+            self.play(GrowArrow(arrow), run_time=0.35)
+            self.wait(0.8)
+        self.wait(2.0)
+        self.play(
+            TransformMatchingShapes(question, movement_question),
+            run_time=1.2,
+        )
+        self.play(FadeOut(letter_x), run_time=0.6)
+        self.wait(1.0)
