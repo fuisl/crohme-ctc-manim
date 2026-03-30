@@ -181,7 +181,7 @@ class Stroke(Scene):
 
             if next_alpha < 1:
                 self.wait(t)
-                t = min(0.01, t - 0.05)
+                t = max(0.01, t - 0.05)
 
         add_coordinate_entry(1)
         self.wait(1)
