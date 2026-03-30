@@ -229,4 +229,64 @@ class LatexBreakdown(Scene):
             run_time=0.9,
         )
 
+        self.wait(0.8)
+
+        self.play(
+            FadeOut(symbol_boxes),
+            FadeOut(relation_boxes),
+            FadeOut(symbol_lines),
+            FadeOut(relation_lines),
+            FadeOut(symbol_label),
+            FadeOut(relation_label),
+            symbol_targets.animate.set_color(WHITE),
+            relation_targets.animate.set_color(WHITE),
+            run_time=0.6,
+        )
+
+        rebuilt_equation = MathTex("e", "^{i\\pi}", "+", "1", "=", "0")
+        rebuilt_equation.next_to(spoken_tex, UP, buff=1.2)
+
+        reconstruction_specs = [
+            (chars(spoken_tex, 0, 1), rebuilt_equation[0], BLUE),
+            (
+                VGroup(
+                    chars(spoken_tex, 2, 5),
+                    chars(spoken_tex, 6, 7),
+                    chars(spoken_tex, 8, 13),
+                    chars(spoken_tex, 14, 17),
+                ),
+                rebuilt_equation[1],
+                TEAL,
+            ),
+            (
+                VGroup(chars(spoken_tex, 18, 23), chars(spoken_tex, 24, 25)),
+                rebuilt_equation[2],
+                ORANGE,
+            ),
+            (
+                VGroup(chars(spoken_tex, 26, 31), chars(spoken_tex, 32, 33)),
+                rebuilt_equation[3],
+                GREEN,
+            ),
+            (
+                VGroup(chars(spoken_tex, 34, 39), chars(spoken_tex, 40, 41)),
+                rebuilt_equation[4],
+                PINK,
+            ),
+            (
+                VGroup(chars(spoken_tex, 42, 47), chars(spoken_tex, 48, 49)),
+                rebuilt_equation[5],
+                RED,
+            ),
+        ]
+
+        for source, target, color in reconstruction_specs:
+            target.set_color(color)
+            self.play(
+                source.animate.set_color(color),
+                TransformFromCopy(source, target),
+                run_time=0.55,
+            )
+            self.wait(0.08)
+
         self.wait(1)
