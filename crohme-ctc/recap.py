@@ -205,6 +205,14 @@ class Recap(Scene):
         self.wait(1.4)
 
 class RecapNeuralNetBackpropagation(Scene):
+    def load_symbol(self, filename: str, height: float) -> SVGMobject:
+        svg_path = Path(__file__).resolve().parent / "assets" / filename
+        symbol = SVGMobject(str(svg_path))
+        symbol.set_fill(WHITE, opacity=1)
+        symbol.set_stroke(WHITE, width=0.6, opacity=0.5)
+        symbol.scale_to_fit_height(height)
+        return symbol
+
     def load_image(self, filename: str, side_length: float) -> ImageMobject:
         image_path = Path(__file__).resolve().parent / "assets" / filename
         image = ImageMobject(str(image_path))
@@ -348,8 +356,42 @@ class RecapNeuralNetBackpropagation(Scene):
         column_header.set_x(matrix.get_center()[0])
         return column_header, matrix
 
+    def make_point_list(self) -> Matrix:
+        point_list = Matrix(
+            [["p_1"], ["p_2"], [r"\vdots"], ["p_n"]],
+            v_buff=0.6,
+            bracket_h_buff=0.1,
+            bracket_v_buff=0.08,
+            left_bracket="[",
+            right_bracket="]",
+            element_to_mobject=MathTex,
+            element_to_mobject_config={"color": WHITE},
+            bracket_config={"stroke_width": 1.2, "color": WHITE},
+        )
+        return point_list
+
+    def make_sequence_matrix(self, relation_tex: str) -> Matrix:
+        sequence = Matrix(
+            [["x"], [relation_tex], ["2"]],
+            v_buff=0.52,
+            bracket_h_buff=0.1,
+            bracket_v_buff=0.08,
+            left_bracket="[",
+            right_bracket="]",
+            element_to_mobject=MathTex,
+            element_to_mobject_config={"color": WHITE},
+            element_alignment_corner=ORIGIN,
+            bracket_config={"stroke_width": 1.2, "color": WHITE},
+        )
+        entries = sequence.get_entries()
+        entries[0].set_color(BLUE)
+        entries[1].set_color(ORANGE)
+        entries[2].set_color(BLUE)
+        sequence.scale(0.78)
+        return sequence
+
     def construct(self):
-        title = Tex(r"\textit{Recap Neural Net}", font_size=36)
+        title = Tex(r"\textit{Recap Neural Network}", font_size=36)
         subtitle = MathTex(r"\mathrm{CNN}", color=WHITE).scale(0.95)
         title_group = VGroup(title, subtitle)
         title_group.arrange(DOWN, buff=0.12)
@@ -454,7 +496,9 @@ class RecapNeuralNetBackpropagation(Scene):
         arrow_3 = self.make_horizontal_arrow(function_group, output_group)
 
         loss_eq = MathTex(
-            r"\mathcal{L}(\hat{y}, y) = -\sum_{i=1}^{2} y_i \log \hat{y}_i"
+            r"\mathcal{L}(\hat{y}, y)",
+            "=",
+            r"-\sum_{i=1}^{2} y_i \log \hat{y}_i",
         ).scale(0.78)
         grad_eq = MathTex(r"\nabla_{\theta} \mathcal{L}").scale(0.86)
         update_eq = MathTex(
@@ -548,6 +592,89 @@ class RecapNeuralNetBackpropagation(Scene):
             FadeIn(grad_caption, shift=RIGHT * 0.05),
             Create(update_box),
             FadeIn(update_caption, shift=RIGHT * 0.05),
+            run_time=0.9,
+        )
+        self.wait(0.8)
+
+        rnn_title = Tex(r"\textit{Apply to our problem}", font_size=36)
+        rnn_title.move_to(title)
+        rnn_subtitle = MathTex(r"\mathrm{RNN}", color=WHITE).scale(0.95)
+        rnn_subtitle.move_to(subtitle)
+
+        handwritten = self.load_symbol("x2.svg", height=1.55)
+        handwritten.move_to(input_group.get_center())
+
+        point_list = self.make_point_list()
+        point_list.scale(0.78)
+        point_list.move_to(feature_matrix.get_center())
+
+        rnn_tex = MathTex("RNN", color=GREEN)
+        rnn_box = SurroundingRectangle(
+            rnn_tex,
+            color=GREEN,
+            buff=0.25,
+            corner_radius=0.18,
+        )
+        rnn_function_group = VGroup(rnn_tex, rnn_box)
+        rnn_function_group.move_to(function_group)
+
+        pred_sequence = self.make_sequence_matrix(r"\mathrm{Right}")
+        gt_sequence = self.make_sequence_matrix(r"\mathrm{Sup}")
+        rnn_output_group = VGroup(pred_sequence, gt_sequence).arrange(
+            RIGHT, buff=0.82, aligned_edge=UP
+        )
+        rnn_output_group.move_to(output_group.get_center() + RIGHT * 0.18)
+        pred_sequence.set_y(output_group.get_center()[1])
+        gt_sequence.set_y(output_group.get_center()[1])
+        rnn_prediction_values = VGroup(*pred_sequence.get_entries())
+        rnn_ground_truth_values = VGroup(*gt_sequence.get_entries())
+
+        rnn_pred_header = Tex(r"\text{prediction}", font_size=22, color=GREY_B)
+        rnn_gt_header = Tex(r"\text{ground truth}", font_size=22, color=GREY_B)
+        rnn_pred_header.next_to(pred_sequence, UP, buff=0.16)
+        rnn_gt_header.next_to(gt_sequence, UP, buff=0.16)
+
+        rnn_arrow_1 = self.make_horizontal_arrow(handwritten, point_list)
+        rnn_arrow_2 = Arrow(
+            point_list.get_right() + RIGHT * 0.16,
+            rnn_function_group.get_left() + LEFT * 0.16,
+            buff=0,
+            stroke_width=2.4,
+            max_tip_length_to_length_ratio=0.16,
+        )
+        rnn_arrow_3 = self.make_horizontal_arrow(rnn_function_group, rnn_output_group)
+
+        ctc_loss = MathTex(
+            r"\mathcal{L}(\hat{y}, y)",
+            "=",
+            r"\mathrm{CTCLoss}(\hat{y}, y)",
+        ).scale(0.78)
+        ctc_loss.move_to(loss_eq)
+
+        self.play(
+            TransformMatchingShapes(title, rnn_title, path_arc=PI / 12),
+            Transform(subtitle, rnn_subtitle),
+            FadeOut(input_label),
+            FadeOut(class_labels),
+            FadeOut(input_group),
+            FadeIn(handwritten, shift=RIGHT * 0.08),
+            FadeTransform(feature_matrix, point_list),
+            Transform(function_group, rnn_function_group),
+            FadeTransform(y_hat_matrix, pred_sequence),
+            FadeTransform(gt_matrix, gt_sequence),
+            Transform(y_hat_header, rnn_pred_header),
+            Transform(gt_header, rnn_gt_header),
+            TransformMatchingTex(loss_eq, ctc_loss, transform_mismatches=True),
+            Transform(arrow_1, rnn_arrow_1),
+            Transform(arrow_2, rnn_arrow_2),
+            Transform(arrow_3, rnn_arrow_3),
+            run_time=1.5,
+        )
+        loss_eq = ctc_loss
+        self.play(
+            Indicate(rnn_prediction_values, color=YELLOW),
+            Indicate(rnn_ground_truth_values, color=YELLOW),
+            Indicate(loss_eq, color=YELLOW),
             run_time=0.9,
         )
         self.wait(2)
