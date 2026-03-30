@@ -574,17 +574,49 @@ class FeatureExtraction(Scene):
         )
         answer.next_to(letter_x, DOWN, buff=0.55)
 
+        plane = NumberPlane(
+            x_range=[-4, 4, 1],
+            y_range=[-4, 4, 1],
+            x_length=config.frame_width * 0.36,
+            y_length=config.frame_height * 0.62,
+            background_line_style={
+                "stroke_color": BLUE_D,
+                "stroke_opacity": 0.45,
+                "stroke_width": 1,
+            },
+            faded_line_ratio=2,
+            axis_config={
+                "color": BLUE_B,
+                "stroke_width": 2,
+            },
+        )
+        plane.move_to(LEFT * (config.frame_width / 4))
+
+        mapped_arrows = VGroup()
+
         self.play(FadeIn(question, shift=UP * 0.12), run_time=0.8)
         self.play(Create(stroke_a), Create(stroke_b), run_time=1.2)
         self.wait(1)
         self.play(FadeIn(answer, shift=UP * 0.12), run_time=0.8)
         for arrow in movement_arrows:
             self.play(GrowArrow(arrow), run_time=0.35)
-            self.wait(0.8)
+            self.wait(0.3)
         self.wait(2.0)
         self.play(
             TransformMatchingShapes(question, movement_question),
             run_time=1.2,
         )
         self.play(FadeOut(letter_x), run_time=0.6)
+        self.wait(1.0)
+        self.play(Create(plane), run_time=1.2)
+
+        plane_origin = plane.c2p(0, 0)
+        mapped_scale_factor = 1.8
+        for arrow in movement_arrows:
+            mapped_arrow = arrow.copy()
+            mapped_arrow.scale(mapped_scale_factor, about_point=mapped_arrow.get_start())
+            mapped_arrow.shift(plane_origin - mapped_arrow.get_start())
+            mapped_arrows.add(mapped_arrow)
+            self.play(TransformFromCopy(arrow, mapped_arrow), run_time=0.45)
+            self.wait(0.2)
         self.wait(1.0)
