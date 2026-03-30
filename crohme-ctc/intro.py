@@ -20,15 +20,20 @@ class HandWritingRaw(Scene):
         expr.next_to(arrow, RIGHT, buff=1)
         self.play(Write(expr), run_time=1)
 
-        # surround the expression with a rectangle
-        rect = SurroundingRectangle(expr, color=YELLOW, stroke_width=2)
-        self.play(Create(rect), run_time=0.5)
+        self.play(Indicate(expr), run_time=1)
 
-        # add word "Machine Understandable Format" above the expression
-        text = Text("Machine Understandable Format", font_size=24)
+        # add LaTeX logo text above the expression
+        text = Tex(r"\LaTeX", font_size=36, color=BLUE)
         text.next_to(expr, UP, buff=0.5)
         self.play(Write(text), run_time=1)
 
+        self.wait(2)
+
+        # add a question mark above the arrow
+        question_mark = Text("?", font_size=48, color=WHITE)
+        question_mark.next_to(arrow, UP, buff=0.2)
+        self.play(Write(question_mark), run_time=1)
+        self.wait(2)
 
 class IntroTitle(Scene):
     def construct(self):
