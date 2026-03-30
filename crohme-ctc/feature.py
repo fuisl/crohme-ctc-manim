@@ -572,7 +572,47 @@ class FeatureExtraction(Scene):
             font_size=32,
             color=BLUE,
         )
-        answer.next_to(letter_x, DOWN, buff=0.55)
+        formula_anchor = np.array([config.frame_width * 0.3, -0.15, 0.0])
+
+        delta_entries = [
+            [
+                MathTex(r"\Delta x_1", font_size=24, color=BLUE),
+                MathTex(r"\Delta y_1", font_size=24, color=BLUE),
+            ],
+            [
+                MathTex(r"\Delta x_2", font_size=24, color=BLUE),
+                MathTex(r"\Delta y_2", font_size=24, color=BLUE),
+            ],
+            [
+                MathTex(r"\vdots", font_size=24, color=GREY_A),
+                MathTex(r"\vdots", font_size=24, color=GREY_A),
+            ],
+            [
+                MathTex(r"\Delta x_n", font_size=24, color=BLUE),
+                MathTex(r"\Delta y_n", font_size=24, color=BLUE),
+            ],
+        ]
+        delta_list_formula = MobjectMatrix(
+            delta_entries,
+            h_buff=0.7,
+            v_buff=0.4,
+            bracket_h_buff=0.15,
+            bracket_v_buff=0.12,
+        )
+        delta_list_formula.scale(0.72)
+        delta_list_formula.move_to(formula_anchor)
+        delta_list_formula.set_x(formula_anchor[0])
+
+        compact_formula = MathTex(
+            r"\left(\Delta x, \Delta y\right)",
+            font_size=30,
+            color=BLUE,
+        )
+        compact_formula.move_to(formula_anchor)
+        compact_formula.set_x(formula_anchor[0])
+
+        answer.next_to(delta_list_formula, UP, buff=0.28)
+        answer.set_x(formula_anchor[0])
 
         plane = NumberPlane(
             x_range=[-4, 4, 1],
@@ -605,19 +645,28 @@ class FeatureExtraction(Scene):
             color=GREY_A,
         )
         normalization_group = VGroup(normalization_vector, normalization_distance)
-        normalization_group.arrange(DOWN, aligned_edge=LEFT, buff=0.12)
-        normalization_group.next_to(plane, DOWN, buff=0.28)
+        normalization_group.arrange(DOWN, buff=0.12)
+        normalization_vector.set_x(formula_anchor[0])
+        normalization_distance.set_x(formula_anchor[0])
+        normalization_group.move_to(formula_anchor)
+
+        formula_display = delta_list_formula
 
         self.play(FadeIn(question, shift=UP * 0.12), run_time=0.8)
         self.play(Create(stroke_a), Create(stroke_b), run_time=1.2)
         self.wait(1)
-        self.play(FadeIn(answer, shift=UP * 0.12), run_time=0.8)
+        self.play(
+            FadeIn(answer, shift=UP * 0.12),
+            FadeIn(formula_display, shift=RIGHT * 0.12),
+            run_time=0.8,
+        )
         for arrow in movement_arrows:
             self.play(GrowArrow(arrow), run_time=0.35)
             self.wait(0.3)
         self.wait(2.0)
         self.play(
             TransformMatchingShapes(question, movement_question),
+            Transform(formula_display, compact_formula),
             run_time=1.2,
         )
         self.play(FadeOut(letter_x), run_time=0.6)
@@ -631,9 +680,7 @@ class FeatureExtraction(Scene):
             mapped_arrow.scale(mapped_scale_factor, about_point=mapped_arrow.get_start())
             mapped_arrow.shift(plane_origin - mapped_arrow.get_start())
             mapped_arrows.add(mapped_arrow)
-            self.play(TransformFromCopy(arrow, mapped_arrow), run_time=0.45)
-            self.wait(0.2)
-        self.play(FadeIn(normalization_group, shift=UP * 0.12), run_time=0.8)
+            self.play(TransformFromCopy(arrow, mapped_arrow), run_time=0.35)
 
         normalized_display_length = plane.x_axis.get_unit_size() * 1.2
         for mapped_arrow in mapped_arrows:
@@ -654,8 +701,9 @@ class FeatureExtraction(Scene):
                     max_tip_length_to_length_ratio=0.22,
                 )
             normalized_arrows.add(normalized_arrow)
-
+        self.wait(3)
         self.play(
+            Transform(formula_display, normalization_group),
             *[
                 Transform(mapped_arrow, normalized_arrow)
                 for mapped_arrow, normalized_arrow in zip(mapped_arrows, normalized_arrows)
