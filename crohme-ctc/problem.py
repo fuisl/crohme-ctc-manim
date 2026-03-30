@@ -558,3 +558,85 @@ class CNNSegmentationDemo(Scene):
             run_time=0.9,
         )
         self.current_symbol_name = next_symbol_name
+
+class SolutionRNN(Scene):
+    def construct(self):
+        # f(x) in the middle
+        function_tex = MathTex("f(x)")
+        function_tex.set_color(BLUE)
+        box = SurroundingRectangle(
+            function_tex, color=BLUE, buff=0.25, corner_radius=0.2
+        )  # round edges
+
+        function_group = VGroup(function_tex, box)
+        function_group.move_to(ORIGIN)
+
+        function_tex_CNN = MathTex("CNN")
+        function_tex_CNN.set_color(RED)
+        
+        
+
+        function_tex = MathTex("CNN")
+        function_tex.set_color(RED)
+        cnn_box = SurroundingRectangle(
+            function_tex, color=RED, buff=0.25, corner_radius=0.2
+        )  # round edges
+
+        cnn_group = VGroup(function_tex, cnn_box)
+        cnn_group.move_to(ORIGIN)
+
+        function_tex_RNN = MathTex("RNN")
+        function_tex_RNN.set_color(GREEN)
+        rnn_box = SurroundingRectangle(
+            function_tex_RNN, color=GREEN, buff=0.25, corner_radius=0.2
+        )  # round edges
+
+        rnn_group = VGroup(function_tex_RNN, rnn_box)
+        rnn_group.move_to(ORIGIN)
+        
+        # list of points inside white square boxes
+        boxed_points = VGroup()
+        for label in ("p_1", "p_2", "p_3"):
+            point_tex = MathTex(label, color=WHITE)
+            point_box = Square(side_length=0.72, color=WHITE, stroke_width=2)
+            point_tex.move_to(point_box.get_center())
+            boxed_points.add(VGroup(point_box, point_tex))
+        boxed_points.arrange(RIGHT, buff=0.22)
+
+        dots = MathTex("\\cdots", color=WHITE)
+        dots.next_to(boxed_points, RIGHT, buff=0.35)
+        point_list = VGroup(boxed_points, dots)
+
+        output_tex = MathTex("e^{i\\pi}", "+", "1", "=", "0", color=WHITE)
+        output_tex.next_to(rnn_group, RIGHT, buff=2)
+
+        # move list to the left of the function group
+        point_list.next_to(function_group, LEFT, buff=2)
+        
+
+        self.play(Write(function_group))
+        self.wait(1)
+        self.play(ReplacementTransform(function_group, cnn_group))
+        self.wait(1)
+        self.play(ReplacementTransform(cnn_group, rnn_group))
+        self.wait(1)
+
+        self.play(LaggedStart(*[Create(item) for item in boxed_points], lag_ratio=0.2, run_time=1.0))
+        self.play(Write(dots))
+
+        # Keep input tokens fixed; stream copies that morph directly into the equation.
+        stream_tokens = [*boxed_points, dots]
+        output_part_indices = [(0,), (1,), (2,), (3, 4)]
+        stream_anims = []
+        for token, part_indices in zip(stream_tokens, output_part_indices):
+            stream_anims.append(
+                AnimationGroup(
+                    *[TransformFromCopy(token, output_tex[i]) for i in part_indices],
+                    lag_ratio=0.1,
+                )
+            )
+        self.play(
+            LaggedStart(*stream_anims, lag_ratio=0.2),
+            run_time=1.5,
+        )
+        
