@@ -607,8 +607,18 @@ class SolutionRNN(Scene):
         dots.next_to(boxed_points, RIGHT, buff=0.35)
         point_list = VGroup(boxed_points, dots)
 
-        output_tex = MathTex("e^{i\\pi}", "+", "1", "=", "0", color=WHITE)
-        output_tex.next_to(rnn_group, RIGHT, buff=2)
+        equations = [
+            ("x", "^2"),
+            ("e^{i\\pi}", "+", "1", "=", "0"),
+            ("E", "=", "mc^2"),
+            ("\\frac{1}{2}", "m", "v^2"),
+        ]
+        part_maps = [
+            [(0,), (1,), (), ()],
+            [(0,), (1,), (2,), (3, 4)],
+            [(0,), (1,), (2,), ()],
+            [(0,), (1,), (2,), ()],
+        ]
 
         # move list to the left of the function group
         point_list.next_to(function_group, LEFT, buff=2)
@@ -617,26 +627,38 @@ class SolutionRNN(Scene):
         self.play(Write(function_group))
         self.wait(1)
         self.play(ReplacementTransform(function_group, cnn_group))
-        self.wait(1)
+        self.wait(2)
         self.play(ReplacementTransform(cnn_group, rnn_group))
         self.wait(1)
 
         self.play(LaggedStart(*[Create(item) for item in boxed_points], lag_ratio=0.2, run_time=1.0))
         self.play(Write(dots))
 
-        # Keep input tokens fixed; stream copies that morph directly into the equation.
+        # Keep input tokens fixed; stream copies that morph directly into each equation.
         stream_tokens = [*boxed_points, dots]
-        output_part_indices = [(0,), (1,), (2,), (3, 4)]
-        stream_anims = []
-        for token, part_indices in zip(stream_tokens, output_part_indices):
-            stream_anims.append(
-                AnimationGroup(
-                    *[TransformFromCopy(token, output_tex[i]) for i in part_indices],
-                    lag_ratio=0.1,
+        current_output = None
+        for run_index, (eq_parts, output_part_indices) in enumerate(zip(equations, part_maps)):
+            output_tex = MathTex(*eq_parts, color=WHITE)
+            output_tex.next_to(rnn_group, RIGHT, buff=2)
+
+            if current_output is not None:
+                self.play(FadeOut(current_output), run_time=0.2)
+
+            stream_anims = []
+            for token, part_indices in zip(stream_tokens, output_part_indices):
+                if len(part_indices) == 0:
+                    continue
+                stream_anims.append(
+                    AnimationGroup(
+                        *[TransformFromCopy(token, output_tex[i]) for i in part_indices],
+                        lag_ratio=0.1,
+                    )
                 )
+            self.play(
+                LaggedStart(*stream_anims, lag_ratio=0.2),
+                run_time=1.5,
             )
-        self.play(
-            LaggedStart(*stream_anims, lag_ratio=0.2),
-            run_time=1.5,
-        )
+            current_output = output_tex
+            if run_index < len(equations) - 1:
+                self.wait(1.5)
         
