@@ -160,7 +160,7 @@ class Stroke(Scene):
         self.play(
             alpha.animate.set_value(0),
             FadeIn(log_title),
-            run_time=0.35,
+            run_time=0.75,
             rate_func=smooth,
         )
 
@@ -181,7 +181,7 @@ class Stroke(Scene):
 
             if next_alpha < 1:
                 self.wait(t)
-                t -= 0.05
+                t = min(0.01, t - 0.05)
 
         add_coordinate_entry(1)
         self.wait(1)
