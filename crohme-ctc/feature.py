@@ -312,7 +312,7 @@ class MultipleXOnNumberPlane(Scene):
             (7.65, 4.25),
         ]
 
-        for target_x, target_y in target_coords:
+        for index, (target_x, target_y) in enumerate(target_coords):
             target_center = plane.c2p(target_x, target_y)
             dx = target_x - original_center_coord[0]
             dy = target_y - original_center_coord[1]
@@ -339,4 +339,37 @@ class MultipleXOnNumberPlane(Scene):
                 plus_sign,
                 delta_matrix,
             )
+            if index < len(target_coords) - 1:
+                self.wait(0.25)
+
+        question_overlay = Rectangle(
+            width=config.frame_width,
+            height=config.frame_height,
+            stroke_width=0,
+            fill_color=GREY_E,
+            fill_opacity=0.88,
+        )
+        question_overlay.move_to(ORIGIN)
+        question_one = Tex(
+            r"\text{How can we represent it the same way?}",
+            font_size=36,
+            color=WHITE,
+        )
+        question_two = Tex(
+            r"\text{How do we extract the feature of }x\text{?}",
+            font_size=36,
+            color=WHITE,
+        )
+        question_one.move_to(ORIGIN)
+        question_two.move_to(ORIGIN)
+
+        self.play(FadeOut(displacement_overlay), run_time=0.3)
+        self.remove(displacement_overlay)
+        self.play(
+            FadeIn(question_overlay),
+            FadeIn(question_one, shift=UP * 0.12),
+            run_time=0.45,
+        )
+        self.wait(3)
+        self.play(TransformMatchingShapes(question_one, question_two), run_time=2.0)
         self.wait(2)
