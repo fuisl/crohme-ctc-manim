@@ -3,140 +3,109 @@ from manim import *  # type: ignore
 
 class Stroke(Scene):
     def construct(self):
-        # create a random, wiggling stroke (like handwriting) with math, should be 1 slope
-        stroke = VMobject(color=WHITE, stroke_width=5)
-        stroke.set_points_smoothly(
-            [
-                LEFT * 3 + UP,
-                LEFT * 2 + UP * 0.5,
-                LEFT + UP * 0.8,
-                UP,
-                RIGHT + UP * 0.5,
-                RIGHT * 2 + UP * 0.2,
-                RIGHT * 3 + UP,
-            ]
-        )
-        self.play(Create(stroke), run_time=1)
-
-        # "This is a stroke" text top of the stroke
-        text = Text("This is a stroke", font_size=32, color=WHITE)
-        text.next_to(stroke, UP, buff=0.5)
-        self.play(Write(text), run_time=0.8)
-
-        # self.wait(1)
-
-        # remove the text
-        self.play(FadeOut(text), run_time=0.5)
-
-        # add a coordinate system with x-axis and y-axis, with the stroke in the middle, render x and y from -1 (use top right corner)
         axes = Axes(
-            x_range=[-1, 10, 1],
-            y_range=[-1, 4, 1],
-            x_length=11,
-            y_length=5,
+            x_range=[0, 8, 1],
+            y_range=[0, 3.5, 1],
+            x_length=7,
+            y_length=4,
             axis_config={"color": WHITE},
+            tips=False,
         )
-        self.play(Create(axes), run_time=2)
+        axes.to_edge(LEFT, buff=0.7).shift(DOWN * 0.2)
 
-        # add labels to the axes
         x_label = axes.get_x_axis_label("x")
         y_label = axes.get_y_axis_label("y")
-        self.play(Write(x_label), Write(y_label), run_time=1)  # type: ignore
 
-        # add a point on the stroke, and move it along the stroke
-        dot = Dot(color=RED)
-        dot.move_to(axes.c2p(*axes.p2c(stroke.get_start())))
-
-        # include the coordinate of the point, and update it as the point moves along the stroke
-        coordinates = always_redraw(
-            lambda: Text(
-                f"[{axes.p2c(dot.get_center())[0]:.2f}, {axes.p2c(dot.get_center())[1]:.2f}]",
-                font_size=24,
-            ).next_to(dot, DOWN, buff=0.5)
-        )
-
-        # make the coordniate smaller and blue
-        coordinates.set_color(BLUE)
-        group = VGroup(dot, coordinates)
-
-        self.play(Create(group), run_time=0.5)
-
-        self.wait(0.5)
-        self.play(MoveAlongPath(dot, stroke), run_time=3.5)
-
-        # group the dot and the coordinate together, then fade out the group.
-
-        # fade out the group
-        self.wait(2)
-        self.play(FadeOut(group), run_time=0.5)
-
-        # move the point to the start of the stroke, then fade it in again
-        dot.move_to(axes.c2p(*axes.p2c(stroke.get_start())))
-        coordinates.next_to(dot, DOWN, buff=0.5)
-        # recalucate the coordinate
-        coordinates.become(
-            Text(
-                f"[{axes.p2c(dot.get_center())[0]:.2f}, {axes.p2c(dot.get_center())[1]:.2f}]",
-                font_size=24,
-            ).next_to(dot, DOWN, buff=0.5)
-        )
-
-        self.play(FadeIn(group), run_time=0.5)
-
-        self.play(MoveAlongPath(dot, stroke[0:1]), run_time=3.5)
-
-
-
-class PolygonOnAxes(Scene):
-    def get_rectangle_corners(self, bottom_left, top_right):
-        return [
-            (top_right[0], top_right[1]),
-            (bottom_left[0], top_right[1]),
-            (bottom_left[0], bottom_left[1]),
-            (top_right[0], bottom_left[1]),
+        stroke_points = [
+            (0.5, 2.2),
+            (1.4, 1.7),
+            (2.4, 2.0),
+            (3.3, 2.2),
+            (4.3, 1.7),
+            (5.4, 1.4),
+            (6.5, 2.2),
         ]
 
-    def construct(self):
-        ax = Axes(
-            x_range=[0, 10],
-            y_range=[0, 10],
-            x_length=6,
-            y_length=6,
-            axis_config={"include_tip": False},
+        stroke = VMobject(color=WHITE, stroke_width=5)
+        stroke.set_points_smoothly([axes.c2p(x, y) for x, y in stroke_points])
+
+        intro_text = Text("This is a stroke", font_size=32, color=WHITE)
+        intro_text.next_to(stroke, UP, buff=0.5)
+
+        alpha = ValueTracker(0)
+        dot = Dot(color=RED)
+        dot.add_updater(
+            lambda m: m.move_to(stroke.point_from_proportion(alpha.get_value()))
+        )
+        dot.move_to(stroke.point_from_proportion(0))
+
+        def format_point_from_alpha(alpha_value: float) -> str:
+            x_value, y_value = axes.p2c(stroke.point_from_proportion(alpha_value))[:2]
+            return f"[{x_value:.2f}, {y_value:.2f}]"
+
+        current_coordinate = always_redraw(
+            lambda: Text(
+                format_point_from_alpha(alpha.get_value()),
+                font_size=24,
+                color=BLUE,
+            ).next_to(dot, DOWN, buff=0.35)
         )
 
-        t = ValueTracker(5)
-        k = 25
+        log_title = Text("Coordinates", font_size=28, color=YELLOW)
+        log_title.to_corner(UR, buff=0.6)
 
-        graph = ax.plot(
-            lambda x: k / x,
-            color=YELLOW_D,
-            x_range=[k / 10, 10.0, 0.01],
-            use_smoothing=False,
+        log_entries = VGroup()
+
+        def place_log_entries() -> None:
+            if len(log_entries) == 0:
+                return
+            log_entries.arrange(DOWN, aligned_edge=LEFT, buff=0.15)
+            log_entries.next_to(log_title, DOWN, aligned_edge=LEFT, buff=0.25)
+
+        def add_coordinate_entry(alpha_value: float) -> None:
+            label = format_point_from_alpha(alpha_value)
+            print(label)
+            entry = Text(label, font_size=22, color=BLUE)
+            log_entries.add(entry)
+            place_log_entries()
+            self.play(FadeIn(entry, shift=RIGHT * 0.15), run_time=0.2)
+
+        self.play(Create(axes), Write(x_label), Write(y_label), run_time=1.8)
+        self.play(Create(stroke), run_time=1)
+        self.play(Write(intro_text), run_time=0.8)
+        self.play(FadeOut(intro_text), run_time=0.5)
+
+        self.play(FadeIn(dot), FadeIn(current_coordinate), run_time=0.4)
+
+        # First pass: continuous motion along the curve.
+        self.play(alpha.animate.set_value(1), run_time=3.5, rate_func=linear)
+        self.wait(0.5)
+
+        # Second pass: sample, log, move, then pause before the next sample.
+        self.play(
+            alpha.animate.set_value(0),
+            FadeOut(current_coordinate),
+            FadeIn(log_title),
+            run_time=0.5,
         )
 
-        def get_rectangle():
-            polygon = Polygon(
-                *[
-                    ax.c2p(*i)
-                    for i in self.get_rectangle_corners(
-                        (0, 0), (t.get_value(), k / t.get_value())
-                    )
-                ]
+        dt = 0.4
+        t = 0.7
+        step = 0.08
+
+        while alpha.get_value() < 1:
+            current_alpha = alpha.get_value()
+            add_coordinate_entry(current_alpha)
+
+            next_alpha = min(current_alpha + step, 1)
+            self.play(
+                alpha.animate.set_value(next_alpha),
+                run_time=dt,
+                rate_func=linear,
             )
-            polygon.stroke_width = 1
-            polygon.set_fill(BLUE, opacity=0.5)
-            polygon.set_stroke(YELLOW_B)
-            return polygon
 
-        polygon = always_redraw(get_rectangle)
+            if next_alpha < 1:
+                self.wait(t)
 
-        dot = Dot()
-        dot.add_updater(lambda x: x.move_to(ax.c2p(t.get_value(), k / t.get_value())))
-        dot.set_z_index(10)
-
-        self.add(ax, graph, dot)
-        self.play(Create(polygon))
-        self.play(t.animate.set_value(10))
-        self.play(t.animate.set_value(k / 10))
-        self.play(t.animate.set_value(5))
+        add_coordinate_entry(1)
+        self.wait(1)
