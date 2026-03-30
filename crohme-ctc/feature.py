@@ -63,6 +63,98 @@ def get_curvy_e_points() -> list[tuple[float, float]]:
     ]
 
 
+def get_pi_trace_strokes() -> list[list[tuple[float, float]]]:
+    return [
+        [
+            (542, 222),
+            (550, 222),
+            (552, 222),
+            (555, 223),
+            (558, 223),
+            (561, 223),
+            (563, 224),
+            (566, 224),
+            (569, 224),
+            (572, 225),
+            (575, 225),
+            (578, 226),
+            (580, 226),
+            (581, 226),
+            (582, 226),
+            (583, 227),
+            (583, 226),
+        ],
+        [
+            (562, 226),
+            (557, 231),
+            (556, 234),
+            (555, 237),
+            (554, 240),
+            (552, 243),
+            (551, 246),
+            (550, 249),
+            (549, 252),
+            (548, 254),
+            (547, 256),
+            (547, 258),
+            (546, 259),
+            (546, 261),
+            (546, 263),
+        ],
+        [
+            (572, 227),
+            (568, 232),
+            (568, 234),
+            (567, 236),
+            (566, 238),
+            (566, 241),
+            (565, 243),
+            (565, 246),
+            (565, 248),
+            (565, 251),
+            (565, 254),
+            (565, 256),
+            (566, 257),
+        ],
+    ]
+
+
+def downsample_stroke(
+    points: list[tuple[float, float]],
+    step: int = 2,
+) -> list[tuple[float, float]]:
+    sampled = points[::step]
+    if sampled[-1] != points[-1]:
+        sampled.append(points[-1])
+    return sampled
+
+
+def normalize_strokes(
+    strokes: list[list[tuple[float, float]]],
+    target_width: float,
+    target_height: float,
+) -> list[list[tuple[float, float]]]:
+    all_points = np.array([point for stroke in strokes for point in stroke], dtype=float)
+    mins = all_points.min(axis=0)
+    maxs = all_points.max(axis=0)
+    center = (mins + maxs) / 2
+    span = np.maximum(maxs - mins, 1e-6)
+    scale = min(target_width / span[0], target_height / span[1])
+
+    normalized_strokes: list[list[tuple[float, float]]] = []
+    for stroke in strokes:
+        normalized_strokes.append(
+            [
+                (
+                    float((x - center[0]) * scale),
+                    float(-(y - center[1]) * scale),
+                )
+                for x, y in stroke
+            ]
+        )
+    return normalized_strokes
+
+
 class MultipleXOnNumberPlane(Scene):
     def build_stroke(
         self,
@@ -692,14 +784,68 @@ class FeatureExtraction(Scene):
         normalization_distance.set_x(formula_anchor[0])
         normalization_group.move_to(formula_anchor)
 
-        e_points = get_curvy_e_points()
-        e_movement_arrows = build_movement_steps(e_points, ORANGE)
-        e_movement_arrows.scale_to_fit_width(target_x_size)
-        if e_movement_arrows.height > target_x_size:
-            e_movement_arrows.scale_to_fit_height(target_x_size)
-        e_movement_arrows.move_to(ORIGIN)
+        orange_normalization_vector = MathTex(
+            r"\left(\frac{\Delta x}{d}, \frac{\Delta y}{d}\right)",
+            font_size=28,
+            color=ORANGE,
+        )
+        orange_normalization_distance = MathTex(
+            r"d=\sqrt{\Delta x^2+\Delta y^2}",
+            font_size=24,
+            color=GREY_A,
+        )
+        orange_normalization_group = VGroup(
+            orange_normalization_vector,
+            orange_normalization_distance,
+        )
+        orange_normalization_group.arrange(DOWN, buff=0.12)
+        orange_normalization_vector.set_x(formula_anchor[0])
+        orange_normalization_distance.set_x(formula_anchor[0])
+        orange_normalization_group.move_to(formula_anchor)
 
-        e_mapped_arrows = VGroup()
+        sampled_pi_strokes = [
+            downsample_stroke(stroke, step=2)
+            for stroke in get_pi_trace_strokes()
+        ]
+        normalized_pi_strokes = normalize_strokes(
+            sampled_pi_strokes,
+            target_width=target_x_size,
+            target_height=target_x_size,
+        )
+
+        def build_arrow_strokes(
+            strokes: list[list[tuple[float, float]]],
+            color: ManimColor,
+        ) -> tuple[VGroup, VGroup]:
+            stroke_groups = VGroup()
+            flat_group = VGroup()
+            for stroke in strokes:
+                stroke_group = VGroup(
+                    *[
+                        Arrow(
+                            np.array([start[0], start[1], 0.0]),
+                            np.array([end[0], end[1], 0.0]),
+                            buff=0.02,
+                            color=color,
+                            stroke_width=4,
+                            tip_length=0.09,
+                            max_stroke_width_to_length_ratio=5,
+                            max_tip_length_to_length_ratio=0.22,
+                        )
+                        for start, end in zip(stroke[:-1], stroke[1:])
+                    ]
+                )
+                stroke_groups.add(stroke_group)
+                flat_group.add(*stroke_group)
+            return stroke_groups, flat_group
+
+        pi_stroke_groups, pi_movement_arrows = build_arrow_strokes(
+            normalized_pi_strokes,
+            ORANGE,
+        )
+        pi_stroke_groups.move_to(ORIGIN)
+        pi_mapped_arrows = VGroup()
+        orange_normalized_arrows = VGroup()
         formula_display = delta_list_formula
 
         self.play(FadeIn(question, shift=UP * 0.12), run_time=0.8)
@@ -763,19 +909,149 @@ class FeatureExtraction(Scene):
         self.wait(1.0)
         self.play(
             FadeOut(movement_arrows),
-            mapped_arrows.animate.set_opacity(0.22),
+            mapped_arrows.animate.set_opacity(0.18),
+            answer.animate.set_color(ORANGE),
             Transform(formula_display, orange_compact_formula),
             run_time=0.8,
         )
-        for arrow in e_movement_arrows:
-            self.play(GrowArrow(arrow), run_time=0.22)
-            self.wait(0.12)
-        self.wait(0.6)
-        for arrow in e_movement_arrows:
+        for stroke_group in pi_stroke_groups:
+            self.play(
+                LaggedStart(*[GrowArrow(arrow) for arrow in stroke_group], lag_ratio=0.08),
+                run_time=0.35,
+            )
+        self.wait(0.4)
+        for arrow in pi_movement_arrows:
             mapped_arrow = arrow.copy()
             mapped_arrow.scale(mapped_scale_factor, about_point=mapped_arrow.get_start())
             mapped_arrow.shift(plane_origin - mapped_arrow.get_start())
-            e_mapped_arrows.add(mapped_arrow)
-            self.play(TransformFromCopy(arrow, mapped_arrow), run_time=0.3)
-            self.wait(0.12)
+            pi_mapped_arrows.add(mapped_arrow)
+        self.play(
+            LaggedStart(
+                *[TransformFromCopy(arrow, mapped_arrow) for arrow, mapped_arrow in zip(pi_movement_arrows, pi_mapped_arrows)],
+                lag_ratio=0.04,
+            ),
+            mapped_arrows.animate.set_opacity(0.12),
+            run_time=0.7,
+        )
+
+        orange_normalized_display_length = plane.x_axis.get_unit_size() * 1.2
+        for mapped_arrow in pi_mapped_arrows:
+            vector = mapped_arrow.get_end() - mapped_arrow.get_start()
+            length = np.linalg.norm(vector)
+            if length < 1e-6:
+                normalized_arrow = mapped_arrow.copy()
+            else:
+                direction = vector / length
+                normalized_arrow = Arrow(
+                    plane_origin,
+                    plane_origin + direction * orange_normalized_display_length,
+                    buff=0,
+                    color=ORANGE,
+                    stroke_width=4,
+                    tip_length=0.12,
+                    max_stroke_width_to_length_ratio=5,
+                    max_tip_length_to_length_ratio=0.22,
+                )
+            orange_normalized_arrows.add(normalized_arrow)
+
+        self.wait(0.6)
+        self.play(
+            Transform(formula_display, orange_normalization_group),
+            *[
+                Transform(mapped_arrow, normalized_arrow)
+                for mapped_arrow, normalized_arrow in zip(pi_mapped_arrows, orange_normalized_arrows)
+            ],
+            run_time=0.8,
+        )
+        self.wait(1.0)
+
+
+class PiNormalizationTest(Scene):
+    def construct(self):
+        title = Tex(
+            r"\text{Pi Trace Test}",
+            font_size=36,
+            color=WHITE,
+        )
+        title.to_edge(UP, buff=0.35)
+
+        plane = NumberPlane(
+            x_range=[-4, 4, 1],
+            y_range=[-4, 4, 1],
+            x_length=config.frame_width * 0.36,
+            y_length=config.frame_height * 0.62,
+            background_line_style={
+                "stroke_color": BLUE_D,
+                "stroke_opacity": 0.45,
+                "stroke_width": 1,
+            },
+            faded_line_ratio=2,
+            axis_config={
+                "color": BLUE_B,
+                "stroke_width": 2,
+            },
+        )
+        plane.move_to(LEFT * (config.frame_width / 4))
+
+        sampled_strokes = [
+            downsample_stroke(stroke, step=2)
+            for stroke in get_pi_trace_strokes()
+        ]
+        normalized_strokes = normalize_strokes(
+            sampled_strokes,
+            target_width=min(config.frame_width, config.frame_height) / 4.8,
+            target_height=min(config.frame_width, config.frame_height) / 4.8,
+        )
+
+        def build_arrow_strokes(
+            strokes: list[list[tuple[float, float]]],
+            color: ManimColor,
+        ) -> VGroup:
+            arrow_strokes = VGroup()
+            for stroke in strokes:
+                arrow_strokes.add(
+                    VGroup(
+                        *[
+                            Arrow(
+                                np.array([start[0], start[1], 0.0]),
+                                np.array([end[0], end[1], 0.0]),
+                                buff=0.02,
+                                color=color,
+                                stroke_width=4,
+                                tip_length=0.09,
+                                max_stroke_width_to_length_ratio=5,
+                                max_tip_length_to_length_ratio=0.22,
+                            )
+                            for start, end in zip(stroke[:-1], stroke[1:])
+                        ]
+                    )
+                )
+            return arrow_strokes
+
+        raw_arrows = build_arrow_strokes(normalized_strokes, ORANGE)
+        raw_arrows.move_to(ORIGIN)
+        mapped_arrows = VGroup()
+        plane_origin = plane.c2p(0, 0)
+        mapped_scale_factor = 1.8
+
+        self.play(FadeIn(title, shift=UP * 0.1), run_time=0.6)
+        self.play(Create(plane), run_time=1.0)
+
+        for stroke_arrows in raw_arrows:
+            for arrow in stroke_arrows:
+                self.play(GrowArrow(arrow), run_time=0.14)
+
+        self.wait(0.4)
+
+        for stroke_arrows in raw_arrows:
+            for arrow in stroke_arrows:
+                mapped_arrow = arrow.copy()
+                mapped_arrow.scale(
+                    mapped_scale_factor,
+                    about_point=mapped_arrow.get_start(),
+                )
+                mapped_arrow.shift(plane_origin - mapped_arrow.get_start())
+                mapped_arrows.add(mapped_arrow)
+                self.play(TransformFromCopy(arrow, mapped_arrow), run_time=0.18)
+
         self.wait(1.0)
