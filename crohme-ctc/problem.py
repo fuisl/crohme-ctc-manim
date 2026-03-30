@@ -669,4 +669,15 @@ class SolutionRNN(Scene):
             current_output.animate.move_to(ORIGIN),
             run_time=1.2,
         )
+
+        question = Tex(
+            "How does machine understand this?",
+            font_size=28,
+            color=YELLOW,
+        )
+        question.next_to(current_output, DOWN, buff=0.5)
+        self.play(Write(question), run_time=1.0)
+        self.wait(3)
+        self.play(FadeOut(question), run_time=0.6)
+        
         
