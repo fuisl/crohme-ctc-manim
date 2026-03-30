@@ -29,6 +29,40 @@ def get_curvy_x_strokes() -> (
     return stroke_a_points, stroke_b_points
 
 
+def get_curvy_e_points() -> list[tuple[float, float]]:
+    return [
+        (3.10, 2.05),
+        (2.92, 2.02),
+        (2.70, 1.98),
+        (2.46, 1.94),
+        (2.22, 1.91),
+        (2.00, 1.95),
+        (1.84, 2.08),
+        (1.78, 2.28),
+        (1.84, 2.50),
+        (2.02, 2.66),
+        (2.28, 2.74),
+        (2.56, 2.73),
+        (2.80, 2.64),
+        (2.97, 2.49),
+        (3.04, 2.28),
+        (2.99, 2.07),
+        (2.84, 1.89),
+        (2.60, 1.78),
+        (2.32, 1.74),
+        (2.06, 1.80),
+        (1.86, 1.96),
+        (1.76, 2.20),
+        (1.76, 2.48),
+        (1.86, 2.74),
+        (2.06, 2.96),
+        (2.34, 3.10),
+        (2.66, 3.16),
+        (2.96, 3.12),
+        (3.20, 2.98),
+    ]
+
+
 class MultipleXOnNumberPlane(Scene):
     def build_stroke(
         self,
@@ -611,6 +645,14 @@ class FeatureExtraction(Scene):
         compact_formula.move_to(formula_anchor)
         compact_formula.set_x(formula_anchor[0])
 
+        orange_compact_formula = MathTex(
+            r"\left(\Delta x, \Delta y\right)",
+            font_size=30,
+            color=ORANGE,
+        )
+        orange_compact_formula.move_to(formula_anchor)
+        orange_compact_formula.set_x(formula_anchor[0])
+
         answer.next_to(delta_list_formula, UP, buff=0.28)
         answer.set_x(formula_anchor[0])
 
@@ -650,6 +692,14 @@ class FeatureExtraction(Scene):
         normalization_distance.set_x(formula_anchor[0])
         normalization_group.move_to(formula_anchor)
 
+        e_points = get_curvy_e_points()
+        e_movement_arrows = build_movement_steps(e_points, ORANGE)
+        e_movement_arrows.scale_to_fit_width(target_x_size)
+        if e_movement_arrows.height > target_x_size:
+            e_movement_arrows.scale_to_fit_height(target_x_size)
+        e_movement_arrows.move_to(ORIGIN)
+
+        e_mapped_arrows = VGroup()
         formula_display = delta_list_formula
 
         self.play(FadeIn(question, shift=UP * 0.12), run_time=0.8)
@@ -710,4 +760,22 @@ class FeatureExtraction(Scene):
             ],
             run_time=1.2,
         )
+        self.wait(1.0)
+        self.play(
+            FadeOut(movement_arrows),
+            mapped_arrows.animate.set_opacity(0.22),
+            Transform(formula_display, orange_compact_formula),
+            run_time=0.8,
+        )
+        for arrow in e_movement_arrows:
+            self.play(GrowArrow(arrow), run_time=0.22)
+            self.wait(0.12)
+        self.wait(0.6)
+        for arrow in e_movement_arrows:
+            mapped_arrow = arrow.copy()
+            mapped_arrow.scale(mapped_scale_factor, about_point=mapped_arrow.get_start())
+            mapped_arrow.shift(plane_origin - mapped_arrow.get_start())
+            e_mapped_arrows.add(mapped_arrow)
+            self.play(TransformFromCopy(arrow, mapped_arrow), run_time=0.3)
+            self.wait(0.12)
         self.wait(1.0)
