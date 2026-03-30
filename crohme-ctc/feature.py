@@ -50,29 +50,17 @@ class MultipleXOnNumberPlane(Scene):
             x_length=plane_width,
             y_length=plane_height,
             background_line_style={
-                "stroke_color": GREY_B,
-                "stroke_opacity": 0.35,
+                "stroke_color": BLUE_D,
+                "stroke_opacity": 0.45,
                 "stroke_width": 1,
             },
             faded_line_ratio=2,
             axis_config={
-                "color": WHITE,
+                "color": BLUE_B,
                 "stroke_width": 2,
             },
         )
-        plane.add_coordinates(
-            list(range(2, x_max + 1, 2)),
-            list(range(2, y_max + 1, 2)),
-            font_size=22,
-        )
         plane.center()
-
-        x_label = Tex(r"\text{x position}", font_size=30)
-        x_label.next_to(plane.x_axis.get_end(), LEFT + UP, buff=0.18)
-        y_label = Tex(r"\text{y position}", font_size=30)
-        y_label.next_to(plane.y_axis.get_end(), RIGHT + DOWN, buff=0.18)
-        origin_label = MathTex("0").scale(0.65)
-        origin_label.next_to(plane.c2p(0, 0), UR, buff=0.1)
 
         stroke_a_points, stroke_b_points = get_curvy_x_strokes()
         stroke_a = self.build_stroke(plane, stroke_a_points, WHITE)
@@ -85,25 +73,32 @@ class MultipleXOnNumberPlane(Scene):
             *[Dot(plane.c2p(x, y), radius=0.045, color=TEAL) for x, y in stroke_b_points]
         )
 
+        def format_point(point: tuple[float, float]) -> list[str]:
+            return [f"{point[0]:.2f}", f"{point[1]:.2f}"]
+
         stroke_matrix = Matrix(
             [
-                [r"p_{1,1}", r"p_{1,2}", r"\cdots", r"p_{1,8}"],
-                [r"p_{2,1}", r"p_{2,2}", r"\cdots", r"p_{2,8}"],
+                format_point(stroke_a_points[0]),
+                format_point(stroke_a_points[1]),
+                [r"\vdots", r"\vdots"],
+                format_point(stroke_b_points[0]),
+                format_point(stroke_b_points[1]),
             ],
-            h_buff=0.55,
-            v_buff=0.55,
+            h_buff=0.8,
+            v_buff=0.48,
             bracket_h_buff=0.15,
             bracket_v_buff=0.12,
             element_to_mobject=MathTex,
             element_to_mobject_config={"font_size": 24},
         )
         stroke_matrix.scale(0.72)
-        stroke_matrix.move_to(plane.c2p(12.4, 5.1))
+        stroke_matrix.move_to(plane.c2p(13.1, 6.9))
         stroke_matrix.get_rows()[0].set_color(RED)
-        stroke_matrix.get_rows()[1].set_color(TEAL)
+        stroke_matrix.get_rows()[1].set_color(RED)
+        stroke_matrix.get_rows()[3].set_color(TEAL)
+        stroke_matrix.get_rows()[4].set_color(TEAL)
 
         self.play(Create(plane), run_time=1.0)
-        self.play(Write(origin_label), FadeIn(x_label), FadeIn(y_label), run_time=0.6)
         self.play(
             AnimationGroup(
                 Create(stroke_a),
